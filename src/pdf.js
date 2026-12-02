@@ -237,6 +237,11 @@ export async function makePDF(body,stored){
  const signatureSize=12;
  const signatureLineHeight=15;
  const signatureGap=20;
+ const fingerprintWidth=42;
+ const fingerprintHeight=48;
+ const fingerprintLabelSize=10;
+ const signatureTopSpace=fingerprint?76:40;
+ const signatureTextOffset=13;
  const signatureWidth=(width-signatureGap)/2;
 
  function signatureText(p){
@@ -302,12 +307,8 @@ export async function makePDF(body,stored){
 
   }
 
-  return Math.max(
-   fingerprint?140:115,
-   (fingerprint?85:65)
-    +maxLines*signatureLineHeight
-    +12
-  );
+  return signatureTopSpace+signatureTextOffset
+   +Math.max(0,maxLines-1)*signatureLineHeight+18;
 
  }
 
@@ -470,16 +471,6 @@ export async function makePDF(body,stored){
   }
 
   page.drawText(
-   '',
-   {
-    x:margin,
-    y:65,
-    size:8,
-    font
-   }
-  );
-
-  page.drawText(
    'Página '+pdf.getPageCount(),
    {
     x:612-margin-font.widthOfTextAtSize('Página '+pdf.getPageCount(),8),
@@ -568,44 +559,37 @@ export async function makePDF(body,stored){
 
     const x=margin+j*(signatureWidth+signatureGap);
 
-    const yy=y-18;
+    const signatureY=y-signatureTopSpace;
+    const boxX=x+signatureWidth-fingerprintWidth;
 
     if(fingerprint){
-
-     // Recuadro de huella sin relleno.
      page.drawRectangle({
-
-      x:x+signatureWidth-42,
-      y:yy-36,
-      width:42,
-      height:48,
+      x:boxX,
+      y:signatureY,
+      width:fingerprintWidth,
+      height:fingerprintHeight,
       borderWidth:1,
       borderColor:rgb(0,0,0),
-      borderOpacity:1,
       color:rgb(1,1,1)
-
      });
 
-     page.drawText('HUELLA',{
-
-      x:x+signatureWidth-39,
-      y:yy-46,
-      size:8,
-      font
-
+     const label='HUELLA';
+     const labelWidth=bold.widthOfTextAtSize(label,fingerprintLabelSize);
+     page.drawText(label,{
+      x:boxX+(fingerprintWidth-labelWidth)/2,
+      y:signatureY+fingerprintHeight+3,
+      size:fingerprintLabelSize,
+      font:bold
      });
-
     }
 
     page.drawLine({
-
-     start:{x,y:yy-22},
-     end:{x:x+(fingerprint?signatureWidth-52:signatureWidth),y:yy-22},
+     start:{x,y:signatureY},
+     end:{x:fingerprint?boxX:x+signatureWidth,y:signatureY},
      thickness:1
-
     });
 
-    let textY=yy-(fingerprint?60:40);
+    let textY=signatureY-signatureTextOffset;
 
     for(const t of signatureText(p)){
 
