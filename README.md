@@ -24,6 +24,3 @@ Sin cambios de esquema D1. Sustituir archivos existentes y agregar src/crest.js.
 
 ## V6
 Los cuatro campos de nombres y apellidos son obligatorios por defecto. Marcar expresamente la ausencia de segundo nombre o segundo apellido permite omitir ese campo. Validación en cliente y servidor.
-
-## V7
-Conserva el esquema D1. Los nuevos registros guardan metadatos de huella y cuotas en parties; los PDF antiguos siguen siendo compatibles. Limpieza al acceder a la API y, para limpieza diaria sin visitas, desplegar una vez `npx wrangler deploy --config cleanup/wrangler.toml` desde la raíz, verificando el ID de D1. La eliminación incluye documentos pagados; conservar comprobantes de pago en Wompi. Préstamos: interés simple mensual, mes de 30 días para cálculo, capital constante en modalidad saldo; fechas mensuales de calendario. Verificar tasa máxima legal aplicable antes de contratar. Probar en entorno de pruebas antes de publicar.
