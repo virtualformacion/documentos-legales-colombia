@@ -1,3 +1,4 @@
+
 import {identityText} from '../public/identity.js';
 import {digits,moneyWords,formatBody} from '../public/format.js';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
@@ -14,17 +15,25 @@ export async function makePDF(body,stored){
  const parties=people.filter(p=>p.role!=='Recomendado');
 
  const pdf=await PDFDocument.create();
+
+ // Fuente clásica estilo Times New Roman.
  const font=await pdf.embedFont(StandardFonts.TimesRoman);
  const bold=await pdf.embedFont(StandardFonts.TimesRomanBold);
+
  const image=await pdf.embedJpg(crest);
 
  let page,y,H=792;
 
- const size=11;
+ // CONFIGURACIÓN GENERAL DEL DOCUMENTO.
+ const size=12;
  const width=508;
- const lineHeight=15;
- const titleSpacing=30;
+ const lineHeight=16;
+ const titleSpacing=32;
  const paragraphSpacing=6;
+
+ // CONFIGURACIÓN DE LA MARCA DE AGUA.
+ const watermarkWidth=530;
+ const watermarkOpacity=0.18;
 
  const clean=s=>String(s??'')
   .replace(/\r/g,'')
@@ -61,52 +70,121 @@ export async function makePDF(body,stored){
    'giu'
   );
 
-  // Evita duplicar marcas de negrita existentes.
   return text.split('**').map((part,index)=>{
 
    if(index%2===1){
     return part.toUpperCase();
    }
 
-   return part.replace(pattern,m=>'**'+m.toUpperCase()+'**');
+   return part.replace(
+    pattern,
+    m=>'**'+m.toUpperCase()+'**'
+   );
 
   }).join('**');
+
  }
 
  // Distribución de palabras y negritas.
- function wrap(t,title=false){
+ function wrap(t,title=false,maxWidth=width){
 
   const words=[];
-  let emph=title;
 
   const content=clean(t).replace(/^#+\s*/,'');
 
-  for(const part of content.split('**')){
+  let current=[];
+  let emph=false;
 
-   for(const w of part.trim().split(/\s+/)){
+  function finishWord(){
 
-    if(!w)continue;
+   if(!current.length)return;
 
-    const f=title||emph||
-     /^[A-ZÁÉÍÓÚÑÜ0-9.$,%()/-]{2,}$/.test(w)
+   const text=current.map(p=>p.t).join('');
+
+   const automaticBold=
+    /^[A-ZÁÉÍÓÚÑÜ0-9.$,%()/-]{2,}$/.test(text);
+
+   const runs=current.map(p=>{
+
+    const f=title||p.emph||automaticBold
      ?bold:font;
 
-    let chunk='';
+    return {
+     t:f===bold?p.t.toUpperCase():p.t,
+     f
+    };
 
-    for(const ch of (f===bold?w.toUpperCase():w)){
+   });
 
-     if(f.widthOfTextAtSize(chunk+ch,size)>width){
+   let pieces=[];
+   let used=0;
 
-      if(chunk)words.push({t:chunk,f});
-      chunk='';
+   for(const run of runs){
+
+    for(const ch of run.t){
+
+     const z=run.f.widthOfTextAtSize(ch,size);
+
+     if(pieces.length&&used+z>maxWidth){
+
+      words.push({runs:pieces,w:used});
+
+      pieces=[];
+      used=0;
 
      }
 
-     chunk+=ch;
+     const last=pieces[pieces.length-1];
+
+     if(last&&last.f===run.f){
+
+      last.t+=ch;
+
+     }else{
+
+      pieces.push({t:ch,f:run.f});
+
+     }
+
+     used+=z;
 
     }
 
-    if(chunk)words.push({t:chunk,f});
+   }
+
+   if(pieces.length){
+
+    words.push({runs:pieces,w:used});
+
+   }
+
+   current=[];
+
+  }
+
+  for(const part of content.split('**')){
+
+   for(const ch of part){
+
+    if(/\s/.test(ch)){
+
+     finishWord();
+
+    }else{
+
+     const last=current[current.length-1];
+
+     if(last&&last.emph===emph){
+
+      last.t+=ch;
+
+     }else{
+
+      current.push({t:ch,emph});
+
+     }
+
+    }
 
    }
 
@@ -114,22 +192,26 @@ export async function makePDF(body,stored){
 
   }
 
+  finishWord();
+
   const lines=[];
+  const space=font.widthOfTextAtSize(' ',size);
+
   let l=[],used=0;
 
   for(const w of words){
 
-   const z=w.f.widthOfTextAtSize(w.t,size);
-
-   if(l.length&&used+3+z>width){
+   if(l.length&&used+space+w.w>maxWidth){
 
     lines.push(l);
+
     l=[];
     used=0;
 
    }
 
-   used+=z+(l.length?3:0);
+   used+=w.w+(l.length?space:0);
+
    l.push(w);
 
   }
@@ -137,6 +219,7 @@ export async function makePDF(body,stored){
   if(l.length)lines.push(l);
 
   return lines;
+
  }
 
  const paragraphs=clean(formatBody(body))
@@ -147,106 +230,305 @@ export async function makePDF(body,stored){
    i===0||t.trim().toUpperCase()==='A QUIEN INTERESE:'
   ));
 
- const sigHeight=fingerprint?115:90;
- const sigRows=Math.ceil(parties.length/2);
+ // Configuración de firmas.
+ const signatureSize=12;
+ const signatureLineHeight=15;
+ const signatureWidth=245;
 
- function spacing(i){
-  return i===0?titleSpacing:paragraphSpacing;
+ function signatureText(p){
+
+  return [
+   p.name,
+   identityText(p),
+   p.contact?'TEL. '+p.contact:p.role
+  ]
+   .filter(Boolean)
+   .map(t=>clean(t).toUpperCase());
+
  }
 
- // Calcular el espacio real, incluyendo el título.
- const estimate=paragraphs.reduce(
-  (a,l,i)=>a+l.length*lineHeight+spacing(i),
-  0
- )+sigRows*sigHeight;
+ function signatureLines(text){
 
- // Selección automática entre carta y oficio.
- if(estimate>657&&estimate<=801){
+  const lines=[];
+  let current='';
+
+  for(const word of text.split(/\s+/)){
+
+   const candidate=current
+    ?current+' '+word
+    :word;
+
+   if(
+    current&&
+    bold.widthOfTextAtSize(
+     candidate,signatureSize
+    )>signatureWidth
+   ){
+
+    lines.push(current);
+    current=word;
+
+   }else{
+
+    current=candidate;
+
+   }
+
+  }
+
+  if(current)lines.push(current);
+
+  return lines;
+
+ }
+
+ function signatureRowHeight(index){
+
+  let maxLines=0;
+
+  for(let j=0;j<2&&index+j<parties.length;j++){
+
+   const count=signatureText(parties[index+j])
+    .reduce(
+     (a,t)=>a+signatureLines(t).length,
+     0
+    );
+
+   maxLines=Math.max(maxLines,count);
+
+  }
+
+  return Math.max(
+   fingerprint?140:115,
+   (fingerprint?85:65)
+    +maxLines*signatureLineHeight
+    +12
+  );
+
+ }
+
+ const signatureRows=[];
+
+ for(let i=0;i<parties.length;i+=2){
+
+  signatureRows.push(signatureRowHeight(i));
+
+ }
+
+ const totalSignatureHeight=signatureRows
+  .reduce((a,b)=>a+b,0);
+
+ const firstSignatureHeight=signatureRows[0]||0;
+
+ function spacing(i){
+
+  return i===0
+   ?titleSpacing
+   :paragraphSpacing;
+
+ }
+
+ // Simular la distribución antes de elegir el papel.
+ function measure(pageHeight){
+
+  let pages=1;
+  let position=pageHeight-60;
+
+  const bottom=65;
+
+  function newPage(){
+
+   pages++;
+   position=pageHeight-60;
+
+  }
+
+  function consume(height){
+
+   if(position-height<bottom){
+
+    newPage();
+
+   }
+
+   position-=height;
+
+  }
+
+  for(let i=0;i<paragraphs.length;i++){
+
+   const l=paragraphs[i];
+
+   if(i===Math.max(0,paragraphs.length-3)){
+
+    const tail=paragraphs.slice(i).reduce(
+     (a,v,k)=>a+v.length*lineHeight+spacing(i+k),
+     0
+    )+firstSignatureHeight;
+
+    if(
+     tail<=pageHeight-125&&
+     position<bottom+tail&&
+     position<pageHeight-60
+    ){
+
+     newPage();
+
+    }
+
+   }
+
+   for(const item of l){
+
+    consume(lineHeight);
+
+   }
+
+   position-=spacing(i);
+
+  }
+
+  for(const rowHeight of signatureRows){
+
+   if(position<bottom+rowHeight){
+
+    newPage();
+
+    position-=lineHeight;
+
+   }
+
+   position-=rowHeight;
+
+  }
+
+  return {
+   pages,
+   remaining:position-bottom
+  };
+
+ }
+
+ // Selección inteligente de papel carta u oficio.
+ const carta=measure(792);
+ const oficio=measure(936);
+
+ if(oficio.pages<carta.pages){
 
   H=936;
 
- }else if(estimate>801){
+ }else{
 
-  const pages=h=>Math.ceil(estimate/(h-135));
-
-  if(pages(936)<pages(792))H=936;
+  H=792;
 
  }
 
- // Crear página, escudo y bordes.
+ // Crear página con escudo y bordes.
  function next(){
 
   page=pdf.addPage([612,H]);
+
   y=H-60;
 
-  const h=330;
-  const w=h*image.width/image.height;
+  // Escudo grande, centrado y proporcional.
+  const scale=Math.min(
+   watermarkWidth/image.width,
+   (H-120)/image.height
+  );
+
+  const w=image.width*scale;
+  const h=image.height*scale;
 
   page.drawImage(image,{
+
    x:(612-w)/2,
    y:(H-h)/2,
    width:w,
    height:h,
-   opacity:.10
+   opacity:watermarkOpacity
+
   });
 
+  // Doble borde cobrizo.
   for(const n of [18,22]){
 
    page.drawRectangle({
+
     x:n,
     y:n,
     width:612-2*n,
     height:H-2*n,
     borderColor:rgb(.65,.35,.12),
     borderWidth:n===18?2:1
+
    });
 
   }
 
-  page.drawText('No expedido por autoridad pública',{
-   x:52,
-   y:35,
-   size:8,
-   font
-  });
+  page.drawText(
+   'No expedido por autoridad pública',
+   {
+    x:52,
+    y:35,
+    size:8,
+    font
+   }
+  );
 
-  page.drawText('Página '+pdf.getPageCount(),{
-   x:510,
-   y:35,
-   size:8,
-   font
-  });
+  page.drawText(
+   'Página '+pdf.getPageCount(),
+   {
+    x:510,
+    y:35,
+    size:8,
+    font
+   }
+  );
 
  }
 
  // Dibujar líneas justificadas o centradas.
  function line(l,justify=false,center=false){
 
-  if(y<65)next();
+  if(y-lineHeight<65)next();
 
   const sum=l.reduce(
-   (a,w)=>a+w.f.widthOfTextAtSize(w.t,size),
+   (a,w)=>a+w.w,
    0
+  );
+
+  const normalGap=font.widthOfTextAtSize(
+   ' ',size
   );
 
   const gap=justify&&l.length>1
    ?(width-sum)/(l.length-1)
-   :3;
+   :normalGap;
 
   let x=center
    ?52+(width-sum-gap*(l.length-1))/2
    :52;
 
-  for(const w of l){
+  for(const word of l){
 
-   page.drawText(w.t,{
-    x,
-    y,
-    size,
-    font:w.f
-   });
+   for(const run of word.runs){
 
-   x+=w.f.widthOfTextAtSize(w.t,size)+gap;
+    page.drawText(run.t,{
+
+     x,
+     y,
+     size,
+     font:run.f
+
+    });
+
+    x+=run.f.widthOfTextAtSize(
+     run.t,size
+    );
+
+   }
+
+   x+=gap;
 
   }
 
@@ -259,83 +541,100 @@ export async function makePDF(body,stored){
 
   for(let i=0;i<parties.length;i+=2){
 
-   if(y<65+sigHeight){
+   const rowHeight=signatureRowHeight(i);
+
+   if(y<65+rowHeight){
 
     next();
 
-    line(wrap(
-     'CONTINUACIÓN: aceptación y firma de las condiciones del documento.',
+    for(const l of wrap(
+     'CONTINUACIÓN DE FIRMAS',
      true
-    )[0]);
+    )){
+
+     line(l);
+
+    }
 
    }
 
    for(let j=0;j<2&&i+j<parties.length;j++){
 
     const p=parties[i+j];
+
     const x=52+j*260;
 
-    let yy=y-18;
+    const yy=y-18;
 
     if(fingerprint){
 
+     // Recuadro de huella sin relleno.
      page.drawRectangle({
+
       x:x+180,
       y:yy-36,
       width:42,
       height:48,
       borderWidth:1,
       borderColor:rgb(0,0,0),
-      color:rgb(1,1,1),
-      opacity:0,
       borderOpacity:1
+
      });
 
      page.drawText('HUELLA',{
+
       x:x+183,
       y:yy-46,
-      size:7,
+      size:8,
       font
+
      });
 
     }
 
     page.drawLine({
+
      start:{x,y:yy-22},
      end:{x:x+170,y:yy-22},
      thickness:1
+
     });
 
-    yy-=37;
+    let textY=yy-(fingerprint?60:40);
 
-    for(const t of [
-     p.name,
-     identityText(p),
-     p.contact?'TEL. '+p.contact:p.role
-    ]){
+    for(const t of signatureText(p)){
 
-     const text=clean(t).toUpperCase();
+     for(const text of signatureLines(t)){
 
-     let z=10;
+      let z=signatureSize;
 
-     while(
-      bold.widthOfTextAtSize(text,z)>245&&z>5
-     )z-=.5;
+      while(
+       bold.widthOfTextAtSize(text,z)
+        >signatureWidth&&z>6
+      ){
 
-     page.drawText(text,{
-      x,
-      y:yy,
-      size:z,
-      font:bold
-     });
+       z-=.5;
 
-     yy-=12;
+      }
+
+      page.drawText(text,{
+
+       x,
+       y:textY,
+       size:z,
+       font:bold
+
+      });
+
+      textY-=signatureLineHeight;
+
+     }
 
     }
 
    }
 
-   y-=sigHeight;
+   y-=rowHeight;
 
   }
 
@@ -348,26 +647,33 @@ export async function makePDF(body,stored){
 
   const l=paragraphs[i];
 
-  for(let j=0;j<l.length;j++){
+  if(i===Math.max(0,paragraphs.length-3)){
 
-   // Intentar mantener los últimos párrafos junto a las firmas.
+   const tail=paragraphs.slice(i).reduce(
+    (a,v,k)=>a+v.length*lineHeight+spacing(i+k),
+    0
+   )+firstSignatureHeight;
+
    if(
-    i===Math.max(0,paragraphs.length-3)&&j===0
+    tail<=H-125&&
+    y<65+tail&&
+    y<H-60
    ){
 
-    const tail=paragraphs.slice(i).reduce(
-     (a,v,k)=>a+v.length*lineHeight+spacing(i+k),
-     0
-    )+sigRows*sigHeight;
-
-    if(tail<=H-125&&y<65+tail)next();
+    next();
 
    }
 
+  }
+
+  for(let j=0;j<l.length;j++){
+
    line(
+
     l[j],
     i!==0&&j<l.length-1,
     i===0
+
    );
 
   }
@@ -384,13 +690,19 @@ export async function makePDF(body,stored){
 
   next();
 
+  const columns=[
+   28,72,78,78,72,78,102
+  ];
+
   const title=()=>{
 
    for(const l of wrap(
     'CONTROL Y REGISTRO DE PAGOS DEL PRÉSTAMO',
     true
    )){
+
     line(l,false,true);
+
    }
 
    y-=titleSpacing;
@@ -399,7 +711,9 @@ export async function makePDF(body,stored){
     'TOTAL: '+moneyWords(loan.total),
     true
    )){
+
     line(l,false,true);
+
    }
 
    y-=8;
@@ -419,13 +733,15 @@ export async function makePDF(body,stored){
    for(let i=0;i<heads.length;i++){
 
     page.drawText(heads[i],{
+
      x:x+3,
      y:y-12,
      size:8,
      font:bold
+
     });
 
-    x+=[30,72,75,75,75,78,103][i];
+    x+=columns[i];
 
    }
 
@@ -435,14 +751,32 @@ export async function makePDF(body,stored){
 
   title();
 
+  const acceptance=wrap(
+   'Las partes aceptan el calendario de pagos anterior.',
+   true
+  );
+
+  const closingHeight=
+   12+
+   acceptance.length*lineHeight+
+   totalSignatureHeight;
+
   for(let i=0;i<loan.rows.length;i++){
 
-   if(
-    y<95||
-    (i===loan.rows.length-1&&y<65+sigHeight+32)
-   ){
+   const last=i===loan.rows.length-1;
+
+   const reserve=last
+    ?Math.min(
+      closingHeight,
+      firstSignatureHeight+
+       acceptance.length*lineHeight+12
+     )
+    :0;
+
+   if(y<65+25+reserve){
 
     next();
+
     title();
 
    }
@@ -450,6 +784,7 @@ export async function makePDF(body,stored){
    const r=loan.rows[i];
 
    const vals=[
+
     String(i+1),
     r.date.split('-').reverse().join('/'),
     '$'+digits(r.amount),
@@ -457,15 +792,17 @@ export async function makePDF(body,stored){
     '',
     '',
     ''
+
    ];
 
    let x=52;
 
    for(let j=0;j<7;j++){
 
-    const w=[30,72,75,75,75,78,103][j];
+    const w=columns[j];
 
     page.drawRectangle({
+
      x,
      y:y-25,
      width:w,
@@ -473,15 +810,33 @@ export async function makePDF(body,stored){
      borderWidth:.5,
      borderColor:rgb(0,0,0),
      color:rgb(1,1,1)
+
     });
 
     if(vals[j]){
 
+     const cellFont=j===2||j===3
+      ?bold:font;
+
+     let cellSize=9;
+
+     while(
+      cellFont.widthOfTextAtSize(
+       vals[j],cellSize
+      )>w-6&&cellSize>5
+     ){
+
+      cellSize-=.5;
+
+     }
+
      page.drawText(vals[j],{
+
       x:x+3,
       y:y-15,
-      size:8,
-      font:j===2||j===3?bold:font
+      size:cellSize,
+      font:cellFont
+
      });
 
     }
@@ -489,6 +844,7 @@ export async function makePDF(body,stored){
     if(j===6){
 
      page.drawRectangle({
+
       x:x+w-15,
       y:y-18,
       width:10,
@@ -496,6 +852,7 @@ export async function makePDF(body,stored){
       borderWidth:.6,
       borderColor:rgb(0,0,0),
       color:rgb(1,1,1)
+
      });
 
     }
@@ -510,11 +867,10 @@ export async function makePDF(body,stored){
 
   y-=12;
 
-  for(const l of wrap(
-   'Las partes aceptan el calendario de pagos anterior.',
-   true
-  )){
+  for(const l of acceptance){
+
    line(l);
+
   }
 
   signatures();
