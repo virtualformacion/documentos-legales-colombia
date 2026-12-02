@@ -1,0 +1,9 @@
+name = "documentos-legales-limpieza"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+[triggers]
+crons = ["0 8 * * *"]
+[[d1_databases]]
+binding = "DB"
+database_name = "documentos-legales-db"
+database_id = "3b78d0b8-7d31-46ef-9927-d8655f0e1873"
