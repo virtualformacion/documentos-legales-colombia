@@ -114,15 +114,7 @@ b.parties=b.parties.map(p=>({role:p.role,gender:p.gender,roleHeading:roleHeading
 let schedule=null;
 if(b.kind==='prestamo'){
  try{
-  const rate=Number(b.fields['Interés mensual (%)']);
-  let options={};
-  if(rate>0){
-   const cap=Number(e.LOAN_MAX_EA),until=e.LOAN_RATE_VALID_UNTIL,from=e.LOAN_RATE_VALID_FROM;
-   const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()).map(p=>[p.type,p.value]));const today=parts.year+'-'+parts.month+'-'+parts.day;
-   if(!e.LOAN_MAX_EA||!Number.isFinite(cap)||cap<=0||!validDate(from)||!validDate(until)||today<from||today>until||b.fields['Fecha de desembolso']<from||b.fields['Fecha de desembolso']>until)return json({error:'Los préstamos con interés requieren una tasa legal vigente verificada. Consulta al administrador.'},400);
-   options={maxAnnualEffectiveRate:cap};
-  }
-  schedule=loan(b.fields,options);
+  schedule=loan(b.fields);
  }catch(err){return json({error:err.message},400)}
 }
 const recommendation=['recpersonal','reclaboral'].includes(b.kind);
