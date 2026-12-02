@@ -470,7 +470,7 @@ export async function makePDF(body,stored){
   }
 
   page.drawText(
-   'No expedido por autoridad pública',
+   '',
    {
     x:margin,
     y:65,
