@@ -240,7 +240,7 @@ export async function makePDF(body,stored){
  const fingerprintWidth=42;
  const fingerprintHeight=48;
  const fingerprintLabelSize=10;
- const signatureTopSpace=fingerprint?76:40;
+ const signatureTopSpace=fingerprint?92:52;
  const signatureTextOffset=13;
  const signatureWidth=(width-signatureGap)/2;
 
@@ -248,12 +248,16 @@ export async function makePDF(body,stored){
 
   return [
    p.name,
-   identityText(p),
-   p.contact?'TEL. '+p.contact:p.role
+   identityText(p)+(p.issue?' de '+p.issue:''),
+   p.contact?'TEL. '+p.contact:''
   ]
    .filter(Boolean)
-   .map(t=>clean(t).toUpperCase());
+   .map((t,i)=>i===0?clean(t).toUpperCase():clean(t));
 
+ }
+
+ function signatureHeading(p){
+  return clean(p.roleHeading||p.role||'FIRMANTE').toUpperCase().replace(/:+$/,'')+':';
  }
 
  function signatureLines(text){
@@ -559,6 +563,10 @@ export async function makePDF(body,stored){
 
     const x=margin+j*(signatureWidth+signatureGap);
 
+    const heading=signatureHeading(p);
+    let headingSize=signatureSize;
+    while(bold.widthOfTextAtSize(heading,headingSize)>signatureWidth&&headingSize>6)headingSize-=.5;
+    page.drawText(heading,{x,y:y-12,size:headingSize,font:bold});
     const signatureY=y-signatureTopSpace;
     const boxX=x+signatureWidth-fingerprintWidth;
 
