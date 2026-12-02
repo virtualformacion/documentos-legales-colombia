@@ -225,22 +225,22 @@ export async function makePDF(body,stored){
 
  }
 
- const paragraphs=clean(formatBody(body))
-  .split('\n')
-  .filter(x=>x.trim())
-  .map((t,i)=>wrap(
+ const paragraphTexts=clean(formatBody(body)).split('\n').filter(x=>x.trim());
+ const centered=i=>i===0||paragraphTexts[i].trim().replace(/\*\*/g,'').toUpperCase()==='A QUIEN INTERESE:';
+ const paragraphs=paragraphTexts.map((t,i)=>wrap(
    emphasize(t),
-   i===0||t.trim().toUpperCase()==='A QUIEN INTERESE:'
+   centered(i)
   ));
 
  // Configuración de firmas.
  const signatureSize=12;
  const signatureLineHeight=15;
  const signatureGap=20;
- const fingerprintWidth=42;
- const fingerprintHeight=48;
+ const fingerprintWidth=50;
+ const fingerprintHeight=65;
+ const fingerprintGap=6;
  const fingerprintLabelSize=10;
- const signatureTopSpace=fingerprint?92:52;
+ const signatureTopSpace=fingerprint?108:52;
  const signatureTextOffset=13;
  const signatureWidth=(width-signatureGap)/2;
 
@@ -593,7 +593,7 @@ export async function makePDF(body,stored){
 
     page.drawLine({
      start:{x,y:signatureY},
-     end:{x:fingerprint?boxX:x+signatureWidth,y:signatureY},
+     end:{x:fingerprint?boxX-fingerprintGap:x+signatureWidth,y:signatureY},
      thickness:1
     });
 
@@ -668,8 +668,8 @@ export async function makePDF(body,stored){
    line(
 
     l[j],
-    i!==0&&j<l.length-1,
-    i===0
+    !centered(i)&&j<l.length-1,
+    centered(i)
 
    );
 
