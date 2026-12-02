@@ -1,4 +1,3 @@
-
 import {identityText} from '../public/identity.js';
 import {digits,moneyWords,formatBody} from '../public/format.js';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
@@ -26,14 +25,18 @@ export async function makePDF(body,stored){
 
  // CONFIGURACIÓN GENERAL DEL DOCUMENTO.
  const size=12;
- const width=508;
+ const margin=85; // 3 cm aproximadamente
+ const width=612-2*margin;
+ const bottom=margin;
+ const borderOuter=48;
+ const borderInner=52;
  const lineHeight=16;
  const titleSpacing=32;
  const paragraphSpacing=6;
 
  // CONFIGURACIÓN DE LA MARCA DE AGUA.
  const watermarkWidth=530;
- const watermarkOpacity=0.18;
+ const watermarkOpacity=0.13;
 
  const clean=s=>String(s??'')
   .replace(/\r/g,'')
@@ -127,7 +130,7 @@ export async function makePDF(body,stored){
 
      if(pieces.length&&used+z>maxWidth){
 
-      words.push({runs:pieces,w:used});
+      words.push({runs:pieces,w:pieces.reduce((a,p)=>a+p.f.widthOfTextAtSize(p.t,size),0)});
 
       pieces=[];
       used=0;
@@ -154,7 +157,7 @@ export async function makePDF(body,stored){
 
    if(pieces.length){
 
-    words.push({runs:pieces,w:used});
+    words.push({runs:pieces,w:pieces.reduce((a,p)=>a+p.f.widthOfTextAtSize(p.t,size),0)});
 
    }
 
@@ -233,7 +236,8 @@ export async function makePDF(body,stored){
  // Configuración de firmas.
  const signatureSize=12;
  const signatureLineHeight=15;
- const signatureWidth=245;
+ const signatureGap=20;
+ const signatureWidth=(width-signatureGap)/2;
 
  function signatureText(p){
 
@@ -332,14 +336,14 @@ export async function makePDF(body,stored){
  function measure(pageHeight){
 
   let pages=1;
-  let position=pageHeight-60;
+  let position=pageHeight-margin;
 
-  const bottom=65;
+
 
   function newPage(){
 
    pages++;
-   position=pageHeight-60;
+   position=pageHeight-margin;
 
   }
 
@@ -367,9 +371,9 @@ export async function makePDF(body,stored){
     )+firstSignatureHeight;
 
     if(
-     tail<=pageHeight-125&&
+     tail<=pageHeight-2*margin&&
      position<bottom+tail&&
-     position<pageHeight-60
+     position<pageHeight-margin
     ){
 
      newPage();
@@ -428,12 +432,12 @@ export async function makePDF(body,stored){
 
   page=pdf.addPage([612,H]);
 
-  y=H-60;
+  y=H-margin;
 
   // Escudo grande, centrado y proporcional.
   const scale=Math.min(
-   watermarkWidth/image.width,
-   (H-120)/image.height
+   Math.min(watermarkWidth,612-2*borderInner)/image.width,
+   (H-2*borderInner)/image.height
   );
 
   const w=image.width*scale;
@@ -450,7 +454,7 @@ export async function makePDF(body,stored){
   });
 
   // Doble borde cobrizo.
-  for(const n of [18,22]){
+  for(const n of [borderOuter,borderInner]){
 
    page.drawRectangle({
 
@@ -459,7 +463,7 @@ export async function makePDF(body,stored){
     width:612-2*n,
     height:H-2*n,
     borderColor:rgb(.65,.35,.12),
-    borderWidth:n===18?2:1
+    borderWidth:n===borderOuter?2:1
 
    });
 
@@ -468,8 +472,8 @@ export async function makePDF(body,stored){
   page.drawText(
    'No expedido por autoridad pública',
    {
-    x:52,
-    y:35,
+    x:margin,
+    y:65,
     size:8,
     font
    }
@@ -478,8 +482,8 @@ export async function makePDF(body,stored){
   page.drawText(
    'Página '+pdf.getPageCount(),
    {
-    x:510,
-    y:35,
+    x:612-margin-font.widthOfTextAtSize('Página '+pdf.getPageCount(),8),
+    y:65,
     size:8,
     font
    }
@@ -490,7 +494,7 @@ export async function makePDF(body,stored){
  // Dibujar líneas justificadas o centradas.
  function line(l,justify=false,center=false){
 
-  if(y-lineHeight<65)next();
+  if(y-lineHeight<bottom)next();
 
   const sum=l.reduce(
    (a,w)=>a+w.w,
@@ -506,8 +510,8 @@ export async function makePDF(body,stored){
    :normalGap;
 
   let x=center
-   ?52+(width-sum-gap*(l.length-1))/2
-   :52;
+   ?margin+(width-sum-gap*(l.length-1))/2
+   :margin;
 
   for(const word of l){
 
@@ -543,7 +547,7 @@ export async function makePDF(body,stored){
 
    const rowHeight=signatureRowHeight(i);
 
-   if(y<65+rowHeight){
+   if(y<bottom+rowHeight){
 
     next();
 
@@ -562,7 +566,7 @@ export async function makePDF(body,stored){
 
     const p=parties[i+j];
 
-    const x=52+j*260;
+    const x=margin+j*(signatureWidth+signatureGap);
 
     const yy=y-18;
 
@@ -571,19 +575,20 @@ export async function makePDF(body,stored){
      // Recuadro de huella sin relleno.
      page.drawRectangle({
 
-      x:x+180,
+      x:x+signatureWidth-42,
       y:yy-36,
       width:42,
       height:48,
       borderWidth:1,
       borderColor:rgb(0,0,0),
-      borderOpacity:1
+      borderOpacity:1,
+      color:rgb(1,1,1)
 
      });
 
      page.drawText('HUELLA',{
 
-      x:x+183,
+      x:x+signatureWidth-39,
       y:yy-46,
       size:8,
       font
@@ -595,7 +600,7 @@ export async function makePDF(body,stored){
     page.drawLine({
 
      start:{x,y:yy-22},
-     end:{x:x+170,y:yy-22},
+     end:{x:x+(fingerprint?signatureWidth-52:signatureWidth),y:yy-22},
      thickness:1
 
     });
@@ -655,9 +660,9 @@ export async function makePDF(body,stored){
    )+firstSignatureHeight;
 
    if(
-    tail<=H-125&&
-    y<65+tail&&
-    y<H-60
+    tail<=H-2*margin&&
+    y<bottom+tail&&
+    y<H-margin
    ){
 
     next();
@@ -691,7 +696,7 @@ export async function makePDF(body,stored){
   next();
 
   const columns=[
-   28,72,78,78,72,78,102
+   24,62,68,68,62,64,94
   ];
 
   const title=()=>{
@@ -728,7 +733,7 @@ export async function makePDF(body,stored){
     'Firma / OK'
    ];
 
-   let x=52;
+   let x=margin;
 
    for(let i=0;i<heads.length;i++){
 
@@ -736,8 +741,8 @@ export async function makePDF(body,stored){
 
      x:x+3,
      y:y-12,
-     size:8,
-     font:bold
+     size:Math.min(8,(columns[i]-6)*8/bold.widthOfTextAtSize(heads[i],8)),
+      font:bold
 
     });
 
@@ -773,7 +778,7 @@ export async function makePDF(body,stored){
      )
     :0;
 
-   if(y<65+25+reserve){
+   if(y<bottom+25+reserve){
 
     next();
 
@@ -795,7 +800,7 @@ export async function makePDF(body,stored){
 
    ];
 
-   let x=52;
+   let x=margin;
 
    for(let j=0;j<7;j++){
 
