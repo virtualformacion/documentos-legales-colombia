@@ -43,7 +43,7 @@ export async function makePDF(body,stored,paper){
   .replace(/[\u2010-\u2015]/g,'-')
   .replace(/[“”]/g,'"')
   .replace(/[‘’]/g,"'")
-  .replace(/[^\x20-\x7e\xa0-\xff\n]/g,' ');
+  .replace(/[^\x20-\x7e\xa0-\xff\u2022\n]/g,' ');
 
  const escapeRegex=s=>String(s)
   .replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
@@ -364,7 +364,7 @@ export async function makePDF(body,stored,paper){
     for(let k=0;k<n;k++,j++)put({type:'line',i,j},lineHeight);
     if(j<l.length)fresh();
    }
-   const gap=i===paragraphs.length-1?Math.min(spacing(i),4):spacing(i);
+   const gap=paragraphTexts[i].startsWith('• ')&&paragraphTexts[i+1]?.startsWith('• ')?0:i===paragraphs.length-1?Math.min(spacing(i),4):spacing(i);
    if(p.used+gap<=capacity)put({type:'space'},gap);
   }
   // Reservar texto auténtico junto a las firmas; mover sólo las líneas necesarias.
@@ -619,7 +619,7 @@ export async function makePDF(body,stored,paper){
  for(const planned of layout){
   next();
   for(const item of planned.items){
-   if(item.type==='line')line(paragraphs[item.i][item.j],!centered(item.i)&&item.j<paragraphs[item.i].length-1,centered(item.i));
+   if(item.type==='line')line(paragraphs[item.i][item.j],!centered(item.i)&&!paragraphTexts[item.i].startsWith('• ')&&item.j<paragraphs[item.i].length-1,centered(item.i));
    else if(item.type==='space')y-=item.h;
    else if(item.type==='signature')signatures(item.index,item.index+2);
    else if(item.type==='continuation'){
