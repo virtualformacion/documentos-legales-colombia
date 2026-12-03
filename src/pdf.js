@@ -3,7 +3,7 @@ import {digits,moneyWords,formatBody} from '../public/format.js';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import {crest} from './crest.js';
 
-export async function makePDF(body,stored){
+export async function makePDF(body,stored,paper){
 
  const {
   people,
@@ -375,7 +375,7 @@ export async function makePDF(body,stored){
   return pages;
  }
  const carta=plan(792),oficio=plan(936);
- H=oficio.length<carta.length?936:792;
+ H=paper==='carta'?792:paper==='oficio'?936:oficio.length<carta.length?936:792;
  const layout=H===936?oficio:carta;
 
  // Crear página con escudo y bordes.
