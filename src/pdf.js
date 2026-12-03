@@ -30,9 +30,9 @@ export async function makePDF(body,stored,paper){
  const bottom=margin;
  const borderOuter=48;
  const borderInner=52;
- const lineHeight=16;
- const titleSpacing=32;
- const paragraphSpacing=6;
+ let lineHeight=16;
+ let titleSpacing=32;
+ let paragraphSpacing=6;
 
  // CONFIGURACIÓN DE LA MARCA DE AGUA.
  const watermarkWidth=530;
@@ -356,7 +356,8 @@ export async function makePDF(body,stored,paper){
     for(let k=0;k<n;k++,j++)put({type:'line',i,j},lineHeight);
     if(j<l.length)fresh();
    }
-   if(p.used+spacing(i)<=capacity)put({type:'space'},spacing(i));
+   const gap=i===paragraphs.length-1?Math.min(spacing(i),4):spacing(i);
+   if(p.used+gap<=capacity)put({type:'space'},gap);
   }
   // Reservar texto auténtico junto a las firmas; mover sólo las líneas necesarias.
   if(firstSignatureHeight&&p.used+firstSignatureHeight>capacity){
@@ -374,9 +375,33 @@ export async function makePDF(body,stored,paper){
   }
   return pages;
  }
- const carta=plan(792),oficio=plan(936);
- H=paper==='carta'?792:paper==='oficio'?936:oficio.length<carta.length?936:792;
- const layout=H===936?oficio:carta;
+ // Elegir la distribución menos compacta que reduzca páginas.
+ // No modificar la fuente, los márgenes ni las dimensiones de las firmas.
+ const profiles=[
+  {line:16,title:32,paragraph:6},
+  {line:15,title:24,paragraph:5},
+  {line:14,title:20,paragraph:4}
+ ];
+ function applyProfile(profile){
+  lineHeight=profile.line;
+  titleSpacing=profile.title;
+  paragraphSpacing=profile.paragraph;
+ }
+ function bestPlan(height){
+  let best;
+  for(const profile of profiles){
+   applyProfile(profile);
+   const pages=plan(height);
+   if(!best||pages.length<best.pages.length)best={pages,profile};
+   if(pages.length===1)break;
+  }
+  return best;
+ }
+ const carta=bestPlan(792),oficio=bestPlan(936);
+ H=paper==='carta'?792:paper==='oficio'?936:oficio.pages.length<carta.pages.length?936:792;
+ const selected=H===936?oficio:carta;
+ applyProfile(selected.profile);
+ const layout=selected.pages;
 
  // Crear página con escudo y bordes.
  function next(){
@@ -599,6 +624,7 @@ export async function makePDF(body,stored,paper){
  // Anexo de control de pagos para préstamos.
  if(loan){
 
+  applyProfile(profiles[0]);
   next();
 
   const columns=[
