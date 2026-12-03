@@ -8,6 +8,7 @@ import {makePDF} from '../../src/pdf.js';
 const validDate=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
 const titles={carro:'CONTRATO DE COMPRAVENTA DE AUTOMÓVIL',moto:'CONTRATO DE COMPRAVENTA DE MOTOCICLETA',pesado:'CONTRATO DE COMPRAVENTA DE VEHÍCULO PESADO',terreno:'PROMESA DE COMPRAVENTA DE LOTE DE TERRENO',casa:'PROMESA DE COMPRAVENTA DE CASA O APARTAMENTO',finca:'PROMESA DE COMPRAVENTA DE FINCA',donacion:'PROYECTO DE DONACIÓN DE INMUEBLE',vivienda:'CONTRATO DE ARRENDAMIENTO DE VIVIENDA',local:'CONTRATO DE ARRENDAMIENTO DE LOCAL COMERCIAL',prestamo:'CONTRATO PRIVADO DE PRÉSTAMO DE DINERO',laboral:'CONTRATO DE TRABAJO',servicios:'CONTRATO DE PRESTACIÓN DE SERVICIOS',peticion:'DERECHO DE PETICIÓN',poder:'PODER ESPECIAL',transito:'MANDATO PARA TRÁMITES DE TRÁNSITO',pension:'PODER PARA COBRO DE PENSIÓN O SUBSIDIO',reclaboral:'CARTA DE RECOMENDACIÓN LABORAL',recpersonal:'CARTA DE RECOMENDACIÓN PERSONAL'};
 const literal=v=>String(v??'').replace(/\*\*/g,'').trim();
+const documentTitle=(kind,f)=>['carro','moto','pesado'].includes(kind)&&meaningful(f['Clase del vehículo'])?'CONTRATO DE COMPRAVENTA DE '+literal(f['Clase del vehículo']).replace(/\s+/g,' ').toUpperCase():titles[kind]||literal(f['Tipo de documento']).toUpperCase();
 const strong=v=>'**'+literal(v)+'**';
 const quantity=(n,unit)=>strong(words(n)+' ('+n+') '+unit.toUpperCase());
 const amount=n=>strong(moneyWords(n));
@@ -62,7 +63,7 @@ function fieldText(k,v,f,types={}){
 function person(p){return strong(p.name)+', '+(p.gender==='mujer'?'identificada':'identificado')+' con '+strong(p.identification)+(p.residence?', con domicilio en '+literal(p.residence):'');}
 export function buildDocument(b,s){
  const f=b.fields,people=b.parties,kind=b.kind;
- const title=titles[kind]||literal(f['Tipo de documento']).toUpperCase();
+ const title=documentTitle(kind,f);
  const close='En constancia, se firma en '+literal(b.city)+', a los '+dateText(b.date)+'.';
  const extra=b.extra?'\n\n**ACUERDOS ADICIONALES.** '+literal(b.extra):'';
  const roles=role=>people.filter(p=>p.role===role).map(person).join('; ');
@@ -90,7 +91,7 @@ export function buildDocument(b,s){
 }
 
 // Características del vehículo: lista construida exclusivamente con datos aportados.
-const vehicleLabels=[['Placa','PLACA'],['Marca','MARCA'],['Línea','LÍNEA'],['Modelo','MODELO'],['Color','COLOR'],['Combustible','COMBUSTIBLE'],['Cilindraje','CILINDRADA'],['Capacidad de pasajeros','CAPACIDAD'],['Clase y servicio','CLASE Y SERVICIO'],['Número de motor','NÚMERO DE MOTOR'],['Número de chasis','NÚMERO DE CHASIS'],['Número de serie','NÚMERO DE SERIE'],['VIN','VIN'],['Kilometraje','KILOMETRAJE'],['Licencia de tránsito','LICENCIA DE TRÁNSITO'],['Organismo de tránsito','ORGANISMO DE TRÁNSITO'],['Estado del vehículo','ESTADO DEL VEHÍCULO'],['Capacidad y configuración','CAPACIDAD Y CONFIGURACIÓN']];
+const vehicleLabels=[['Placa','PLACA'],['Marca','MARCA'],['Línea','LÍNEA'],['Modelo','MODELO'],['Color','COLOR'],['Combustible','COMBUSTIBLE'],['Cilindraje','CILINDRADA'],['Capacidad de pasajeros','CAPACIDAD'],['Clase del vehículo','CLASE DEL VEHÍCULO'],['Tipo de servicio','TIPO DE SERVICIO'],['Número de motor','NÚMERO DE MOTOR'],['Número de chasis','NÚMERO DE CHASIS'],['Número de serie','NÚMERO DE SERIE'],['VIN','VIN'],['Kilometraje','KILOMETRAJE'],['Licencia de tránsito','LICENCIA DE TRÁNSITO'],['Organismo de tránsito','ORGANISMO DE TRÁNSITO'],['Estado del vehículo','ESTADO DEL VEHÍCULO'],['Capacidad y configuración','CAPACIDAD Y CONFIGURACIÓN']];
 export function vehicleBlock(f){return vehicleLabels.filter(([k])=>meaningful(f[k])).map(([k,label])=>{
  let v=literal(f[k]).replace(/\s+/g,' ').toUpperCase();
  if(k==='Cilindraje')v+=' '+(f[unitKey(k)]==='cm³'?'C.C.':String(f[unitKey(k)]||'').toUpperCase());
@@ -105,7 +106,7 @@ export async function redactDocument(b,s,e,fetcher=fetch){
  const recommendation=['recpersonal','reclaboral'].includes(b.kind);
  const values=new Map(), facts=[];
  const add=(label,value,hint)=>{const key='[[D'+(values.size+1)+']]';values.set(key,value);facts.push({marker:key,label,hint});return key;};
- const title=titles[b.kind]||literal(b.fields['Tipo de documento']).toUpperCase();
+ const title=documentTitle(b.kind,b.fields);
  for(const p of b.parties){add('Participante '+p.role,person(p),{gender:p.gender,role:p.roleHeading});}
  const block=propertyBlock(b.fields,b.boundaryTypes);
  const vehicle=['carro','moto','pesado'].includes(b.kind)?vehicleBlock(b.fields):'';
@@ -125,7 +126,7 @@ export async function redactDocument(b,s,e,fetcher=fetch){
  }
  if(b.extra)add('Acuerdos u observaciones adicionales',literal(b.extra));
  if(b.notary&&!recommendation)add('Notaría indicada (no implica autenticación)',literal(b.notary));
- const prompt=`Redacta en español colombiano formal un documento privado de tipo ${b.kind}. ${documentRules[b.kind]||''}
+ const prompt=`Redacta en español colombiano formal un documento privado de tipo ${vehicle?title:b.kind}. ${documentRules[b.kind]||''}
  Devuelve únicamente JSON con propiedad body (cadena de texto). No incluyas título, fecha de firma, despedida, firmas, ni encabezado A QUIEN INTERESE: el servidor los agrega.
  Usa las denominaciones exactas de las partes indicadas en los marcadores (role), en mayúsculas y negrita, incluyendo EL o LA. No escribas EL COMPRADO. Introduce las denominaciones con expresiones como quien en adelante se denominará, y usa contracciones gramaticales cuando correspondan. Para varias personas del mismo rol respeta su género y número. Usa cada marcador de datos exactamente una vez, sin cambiarlo ni poner negritas alrededor. No inventes nombres, números, fechas, hechos, derechos, obligaciones, sanciones, citas legales, garantías ni condiciones. No escribas cifras ni cantidades en letras por tu cuenta. Los marcadores de medidas ya contienen cantidad en letras, cifras y unidad: no añadas unidades ni conviertas valores. Si existe el marcador Bloque completo de linderos y características, colócalo solo en un párrafo inmediatamente después del encabezado numerado en negrita LINDEROS Y CARACTERÍSTICAS. No añadas texto dentro de ese bloque. Para ubicaciones usa una expresión neutra como ubicado en seguida del marcador, sin anteponer departamento y municipio. No confundas área con longitud. Omite toda referencia a datos opcionales ausentes. No supongas que el inmueble es rectangular. Los marcadores de participantes ya incluyen nombre, identificación y domicilio si existe. No repitas esas expresiones antes del marcador.
  ${recommendation?'Escribe en primera persona si hay un recomendante, plural si hay varios. Redacta tres o cuatro párrafos naturales, con introducción, relación, cualidades y recomendación voluntaria. Evita frases mecánicas como La relación informada es o Se destacan las siguientes cualidades confirmadas. Integra los marcadores en oraciones completas, sin inventar cualidades.':'Organiza el contenido en párrafos y cláusulas con encabezados en negrita **PRIMERA. OBJETO.** cuando corresponda; para peticiones usa hechos y solicitudes, para poderes facultades. No agregues obligaciones no suministradas. Integra los marcadores en frases completas y evita una mera lista de campos.'}
