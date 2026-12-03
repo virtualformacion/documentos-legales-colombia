@@ -76,7 +76,7 @@ export async function makePDF(body,stored){
   return text.split('**').map((part,index)=>{
 
    if(index%2===1){
-    return part.toUpperCase();
+    return part;
    }
 
    return part.replace(
@@ -113,7 +113,7 @@ export async function makePDF(body,stored){
      ?bold:font;
 
     return {
-     t:f===bold?p.t.toUpperCase():p.t,
+     t:p.t,
      f
     };
 
@@ -454,11 +454,11 @@ export async function makePDF(body,stored){
    ?margin+(width-sum-gap*(l.length-1))/2
    :margin;
 
-  for(const word of l){
+  for(const [wi,word] of l.entries()){
 
-   for(const run of word.runs){
+   for(const [ri,run] of word.runs.entries()){
 
-    page.drawText(run.t,{
+    page.drawText(run.t+(ri===word.runs.length-1&&wi<l.length-1?' ':''),{
 
      x,
      y,
