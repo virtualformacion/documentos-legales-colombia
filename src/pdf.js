@@ -89,7 +89,7 @@ export async function makePDF(body,stored,paper){
  }
 
  // Distribución de palabras y negritas.
- function wrap(t,title=false,maxWidth=width){
+ function wrap(t,title=false,maxWidth=width,auto=true){
 
   const words=[];
 
@@ -104,7 +104,7 @@ export async function makePDF(body,stored,paper){
 
    const text=current.map(p=>p.t).join('');
 
-   const automaticBold=
+   const automaticBold=auto&&
     /^[A-ZÁÉÍÓÚÑÜ0-9.$,%()/-]{2,}$/.test(text);
 
    const runs=current.map(p=>{
@@ -227,8 +227,12 @@ export async function makePDF(body,stored,paper){
 
  const paragraphTexts=clean(formatBody(body)).split('\n').filter(x=>x.trim());
  const centered=i=>i===0||paragraphTexts[i].trim().replace(/\*\*/g,'').toUpperCase()==='A QUIEN INTERESE:';
- const paragraphs=paragraphTexts.map((t,i)=>wrap(
-   emphasize(t),
+ const vehicleLine=/^\s*(?:•\s*)?\*\*(?:PLACA|MARCA|LÍNEA|MODELO|COLOR|COMBUSTIBLE|CILINDRADA|CAPACIDAD|CLASE Y SERVICIO|NÚMERO DE MOTOR|NÚMERO DE CHASIS|NÚMERO DE SERIE|VIN|KILOMETRAJE|LICENCIA DE TRÁNSITO|ORGANISMO DE TRÁNSITO|ESTADO DEL VEHÍCULO|CAPACIDAD Y CONFIGURACIÓN):\*\*/i;
+ const roles=[...new Set(people.map(p=>clean(p.roleHeading||'')).filter(Boolean))].sort((a,b)=>b.length-a.length);
+ const rolePattern=roles.length?new RegExp('(?<![\\p{L}])(?:'+roles.map(escapeRegex).join('|')+')(?![\\p{L}])','giu'):null;
+ const roleEmphasis=t=>rolePattern?t.split('**').map((part,i)=>i%2?part:part.replace(rolePattern,m=>'**'+m.toUpperCase()+'**')).join('**'):t;
+ const paragraphs=paragraphTexts.map((t,i)=>vehicleLine.test(t)?wrap(t, false,width,false):wrap(
+   emphasize(roleEmphasis(t)),
    centered(i)
   ));
 
