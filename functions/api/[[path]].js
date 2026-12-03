@@ -176,7 +176,7 @@ if(path.startsWith('admin/')){if(!await admin())return json({error:'Inicia sesi�
 if(path==='admin/delete'&&r.method==='POST'){await db.prepare('DELETE FROM docs WHERE id=?').bind(id).run();return json({ok:true});}
 if(path==='admin/document'&&r.method==='GET')return json({...d,parties:JSON.parse(d.parties)});
 if(path==='admin/document'&&r.method==='POST'){if(d.status!=='DRAFT')return json({error:'Solo se pueden editar borradores sin pago iniciado'},409);if(JSON.parse(d.parties).loan)return json({error:'Corrige el préstamo desde el formulario para conservar sus cálculos'},409);if(typeof b.body!=='string'||!b.body.trim()||b.body.length>50000)return json({error:'Texto inválido'},400);const result=await db.prepare("UPDATE docs SET body=? WHERE id=? AND status='DRAFT'").bind(b.body,id).run();if(!result.meta.changes)return json({error:'El estado cambió'},409);return json({ok:true});}
-if(path==='admin/download'&&r.method==='POST'){const pdf=await makePDF(d.body,JSON.parse(d.parties));return new Response(pdf,{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="documento.pdf"','Cache-Control':'no-store'}});}return json({error:'Ruta no disponible'},404);}
+if(path==='admin/download'&&r.method==='POST'){return documentDownload(d,b.paper);}return json({error:'Ruta no disponible'},404);}
 if(path==='prices'&&r.method==='GET')return json((await db.prepare('SELECT * FROM prices').all()).results);
 if(path==='admin'){if(!await admin())return json({error:'Inicia sesión como administrador'},403);if(r.method==='POST'){if(!catalog[b.kind]||!Number.isSafeInteger(b.amount)||b.amount<1000||b.amount>10000000)return json({error:'Precio inválido'},400);await db.prepare('INSERT INTO prices VALUES (?,?) ON CONFLICT(kind) DO UPDATE SET amount=excluded.amount').bind(b.kind,b.amount).run();}return json((await db.prepare('SELECT id,kind,price,status,created,payer FROM docs ORDER BY created DESC LIMIT 100').all()).results);}
 if(path==='generate'&&r.method==='POST'){
@@ -210,6 +210,32 @@ if(path==='verify'&&r.method==='POST'){if(d.status==='APPROVED')return json({sta
  db.prepare("INSERT OR IGNORE INTO receipts(id,token,kind,payer,price,transaction_id,paid_at,method,recorded_at) SELECT id,token,kind,payer,price,transaction_id,?,?,? FROM docs WHERE id=? AND status='APPROVED' AND transaction_id=?").bind(Number.isFinite(paid)?paid:null,x.payment_method_type||null,Date.now(),id,x.id)
  ]);
  }return json({status:x.status});}
-if(path==='download'&&r.method==='POST'){if(d.status!=='APPROVED')return json({error:'Pago requerido'},403);const pdf=await makePDF(d.body,JSON.parse(d.parties));return new Response(pdf,{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="documento.pdf"','Cache-Control':'no-store'}});}
+if(path==='download'&&r.method==='POST'){if(d.status!=='APPROVED')return json({error:'Pago requerido'},403);return documentDownload(d,b.paper);}
 return json({error:'Ruta no disponible'},404);
 }catch(err){return json({error:'No pudimos completar tu solicitud. Intenta nuevamente.'},500);}}
+
+
+// ZIP sin compresión: los PDF ya contienen flujos comprimidos.
+function documentZip(files){
+ const encoder=new TextEncoder(), chunks=[], central=[];let offset=0,centralSize=0;
+ const crc32=bytes=>{let crc=0xffffffff;for(const byte of bytes){crc^=byte;for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
+ for(const [filename,bytes] of files){
+  const name=encoder.encode(filename),crc=crc32(bytes),local=new Uint8Array(30+name.length),l=new DataView(local.buffer);
+  l.setUint32(0,0x04034b50,true);l.setUint16(4,20,true);l.setUint16(12,33,true);l.setUint32(14,crc,true);l.setUint32(18,bytes.length,true);l.setUint32(22,bytes.length,true);l.setUint16(26,name.length,true);local.set(name,30);
+  const entry=new Uint8Array(46+name.length),c=new DataView(entry.buffer);
+  c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(14,33,true);c.setUint32(16,crc,true);c.setUint32(20,bytes.length,true);c.setUint32(24,bytes.length,true);c.setUint16(28,name.length,true);c.setUint32(42,offset,true);entry.set(name,46);
+  chunks.push(local,bytes);central.push(entry);offset+=local.length+bytes.length;centralSize+=entry.length;
+ }
+ const end=new Uint8Array(22),e=new DataView(end.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,centralSize,true);e.setUint32(16,offset,true);
+ return new Blob([...chunks,...central,end],{type:'application/zip'});
+}
+async function documentDownload(d,paper){
+ if(paper!==undefined&&!['carta','oficio','zip'].includes(paper))return json({error:'Tamaño no válido'},400);
+ const parties=JSON.parse(d.parties);
+ if(paper==='zip'){
+  const carta=await makePDF(d.body,parties,'carta'),oficio=await makePDF(d.body,parties,'oficio');
+  return new Response(documentZip([['documento-CARTA.pdf',carta],['documento-OFICIO.pdf',oficio]]),{headers:{'Content-Type':'application/zip','Content-Disposition':'attachment; filename="documentos.zip"','Cache-Control':'no-store'}});
+ }
+ const pdf=await makePDF(d.body,parties,paper);
+ return new Response(pdf,{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="documento'+(paper?'-'+paper:'')+'.pdf"','Cache-Control':'no-store'}});
+}
