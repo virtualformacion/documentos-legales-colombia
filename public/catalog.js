@@ -1,18 +1,20 @@
 const sale=['Precio en COP','Forma y fechas de pago','Fecha y condiciones de entrega','Estado jurídico y gravámenes','Distribución de gastos','Incumplimiento y acuerdos'];
-const vehicle=['Placa','Marca','Línea','Modelo','Color','Combustible','Cilindraje','Capacidad de pasajeros','Número de serie','Número de motor','Número de chasis','VIN','Clase y servicio','Licencia de tránsito','Organismo de tránsito','Estado del vehículo','Gastos y plazo de traspaso',...sale];
-const land=['Dirección o ubicación','Departamento y municipio del inmueble','Matrícula inmobiliaria','Referencia catastral','Escritura y antecedentes de propiedad','Área total y unidad (m² o hectáreas)','Medidas de frente y fondo','Lindero norte','Lindero sur','Lindero este','Lindero oeste','Otros linderos según título','Afectaciones y servidumbres',...sale];
+const vehicle=['Placa','Marca','Línea','Modelo','Color','Combustible','Cilindraje','Kilometraje','Capacidad de pasajeros','Número de serie','Número de motor','Número de chasis','VIN','Clase y servicio','Licencia de tránsito','Organismo de tránsito','Estado del vehículo','Gastos y plazo de traspaso',...sale];
+const directions=['norte','sur','oriente','occidente'];
+const propertyMeasures=['Área total','Medida de frente','Medida de fondo',...directions.flatMap(d=>['Lindero '+d,'Longitud del lindero '+d])];
+const land=['Dirección o ubicación exacta del inmueble','Departamento y municipio del inmueble','Matrícula inmobiliaria','Referencia catastral','Escritura y antecedentes de propiedad',...propertyMeasures,'Otros linderos según título','Afectaciones y servidumbres',...sale];
 const rent=['Dirección del inmueble','Descripción e inventario','Canon mensual COP','Fecha y medio de pago','Inicio y duración','Servicios y administración','Destino del inmueble','Reparaciones y restitución','Garantías permitidas y condiciones de terminación'];
 export const catalog={
- carro:['Compraventa de carro','🚗',['Vendedor','Comprador'],vehicle],moto:['Compraventa de moto','🏍️',['Vendedor','Comprador'],vehicle],pesado:['Compraventa de vehículo pesado','🚚',['Vendedor','Comprador'],[...vehicle,'Capacidad y configuración']],terreno:['Promesa de compraventa de terreno','📐',['Promitente vendedor','Promitente comprador'],[...land,'Fecha y notaría de escritura pública']],casa:['Promesa de compraventa de casa o apartamento','🏠',['Promitente vendedor','Promitente comprador'],[...land,'Propiedad horizontal y anexos','Fecha y notaría de escritura pública']],finca:['Promesa de compraventa de finca','🌳',['Promitente vendedor','Promitente comprador'],[...land,'Vereda y corregimiento','Cultivos, aguas y construcciones','Fecha y notaría de escritura pública']],donacion:['Proyecto de donación de inmueble','🎁',['Donante','Donatario'],[...land.filter(x=>!sale.includes(x)),'Valor del inmueble','Parentesco y condiciones']],vivienda:['Arrendamiento de vivienda','🔑',['Arrendador','Arrendatario'],rent],local:['Arrendamiento de local','🏪',['Arrendador','Arrendatario'],[...rent,'Actividad comercial']],prestamo:['Préstamo de dinero','💵',['Prestamista','Prestatario'],['Capital COP','Fecha de desembolso','Primera cuota','Interés mensual (%)','Plazo','Unidad del plazo','Cantidad de cuotas','Frecuencia de pago','Método de interés','Forma de pago','Garantías','Mora y condiciones']],laboral:['Contrato laboral','💼',['Empleador','Trabajador'],['Tipo de contrato','Cargo y funciones','Lugar de trabajo','Salario COP','Jornada','Fecha de inicio','Duración si aplica','Prestaciones y condiciones']],servicios:['Prestación de servicios','🛠️',['Contratante','Contratista'],['Objeto y entregables','Honorarios COP','Forma de pago','Plazo','Obligaciones y terminación']],peticion:['Derecho de petición','📄',['Peticionario'],['Entidad destinataria','Hechos','Solicitudes concretas','Fundamentos conocidos','Anexos','Dirección o correo de notificación']],poder:['Poder especial','✍️',['Poderdante','Apoderado'],['Entidad destinataria','Gestiones autorizadas','Alcance y vigencia']],transito:['Mandato para trámites de tránsito','🚘',['Mandante','Mandatario'],['Organismo de tránsito','Placa','Marca','VIN o chasis','Trámite autorizado','Facultades y vigencia']],pension:['Poder para cobro de pensión o subsidio','🤝',['Poderdante','Apoderado'],['Entidad pagadora','Programa o prestación','Periodo autorizado','Facultades y restricciones']],reclaboral:['Recomendación laboral','📋',['Recomendante','Recomendado'],['Empresa y cargo','Periodo laboral','Cualidades verificadas','Contacto del recomendante']],recpersonal:['Recomendación personal','👥',['Recomendante','Recomendado'],['Tiempo y tipo de relación','Cualidades verificadas','Contacto']],otro:['Otro documento privado','📝',['Parte 1','Parte 2'],['Tipo de documento','Finalidad','Hechos y condiciones','Obligaciones y acuerdos']]};
+ carro:['Compraventa de carro','🚗',['Vendedor','Comprador'],vehicle],moto:['Compraventa de moto','🏍️',['Vendedor','Comprador'],vehicle],pesado:['Compraventa de vehículo pesado','🚚',['Vendedor','Comprador'],[...vehicle,'Capacidad y configuración']],terreno:['Promesa de compraventa de terreno','📐',['Promitente vendedor','Promitente comprador'],[...land,'Fecha o condición determinada para celebrar la compraventa','Fecha y notaría de escritura pública']],casa:['Promesa de compraventa de casa o apartamento','🏠',['Promitente vendedor','Promitente comprador'],[...land,'Propiedad horizontal y anexos','Fecha o condición determinada para celebrar la compraventa','Fecha y notaría de escritura pública']],finca:['Promesa de compraventa de finca','🌳',['Promitente vendedor','Promitente comprador'],[...land,'Vereda y corregimiento','Cultivos, aguas y construcciones','Fecha o condición determinada para celebrar la compraventa','Fecha y notaría de escritura pública']],donacion:['Proyecto de donación de inmueble','🎁',['Donante','Donatario'],[...land.filter(x=>!sale.includes(x)),'Valor del inmueble','Parentesco y condiciones']],vivienda:['Arrendamiento de vivienda','🔑',['Arrendador','Arrendatario'],rent],local:['Arrendamiento de local','🏪',['Arrendador','Arrendatario'],[...rent,'Actividad comercial']],prestamo:['Préstamo de dinero','💵',['Prestamista','Prestatario'],['Capital COP','Fecha de desembolso','Primera cuota','Interés mensual (%)','Plazo','Unidad del plazo','Cantidad de cuotas','Frecuencia de pago','Método de interés','Forma de pago','Garantías','Mora y condiciones']],laboral:['Contrato laboral','💼',['Empleador','Trabajador'],['Tipo de contrato','Cargo y funciones','Lugar de trabajo','Salario COP','Jornada','Fecha de inicio','Duración si aplica','Prestaciones y condiciones']],servicios:['Prestación de servicios','🛠️',['Contratante','Contratista'],['Objeto y entregables','Honorarios COP','Forma de pago','Plazo','Obligaciones y terminación']],peticion:['Derecho de petición','📄',['Peticionario'],['Entidad destinataria','Hechos','Solicitudes concretas','Fundamentos conocidos','Anexos','Dirección o correo de notificación']],poder:['Poder especial','✍️',['Poderdante','Apoderado'],['Entidad destinataria','Gestiones autorizadas','Alcance y vigencia']],transito:['Mandato para trámites de tránsito','🚘',['Mandante','Mandatario'],['Organismo de tránsito','Placa','Marca','VIN o chasis','Trámite autorizado','Facultades y vigencia']],pension:['Poder para cobro de pensión o subsidio','🤝',['Poderdante','Apoderado'],['Entidad pagadora','Programa o prestación','Periodo autorizado','Facultades y restricciones']],reclaboral:['Recomendación laboral','📋',['Recomendante','Recomendado'],['Empresa y cargo','Periodo laboral','Cualidades verificadas','Contacto del recomendante']],recpersonal:['Recomendación personal','👥',['Recomendante','Recomendado'],['Tiempo y tipo de relación','Cualidades verificadas','Contacto']],otro:['Otro documento privado','📝',['Parte 1','Parte 2'],['Tipo de documento','Finalidad','Hechos y condiciones','Obligaciones y acuerdos']]};
 
 const saleRequired=['Precio en COP','Forma y fechas de pago','Fecha y condiciones de entrega'];
 const vehicleRequired=['Placa','Marca','Línea','Modelo','Color','Clase y servicio','Combustible','Capacidad de pasajeros','Número de motor','Número de chasis','Organismo de tránsito','Estado del vehículo','Gastos y plazo de traspaso',...saleRequired];
-const landRequired=['Dirección o ubicación','Departamento y municipio del inmueble','Área total y unidad (m² o hectáreas)','Lindero norte','Lindero sur','Lindero este','Lindero oeste'];
+const landRequired=['Dirección o ubicación exacta del inmueble','Departamento y municipio del inmueble',...propertyMeasures];
 const rentRequired=['Dirección del inmueble','Canon mensual COP','Fecha y medio de pago','Inicio y duración','Destino del inmueble'];
-export const requiredFields={carro:vehicleRequired,moto:vehicleRequired,pesado:[...vehicleRequired,'Capacidad y configuración'],terreno:[...landRequired,...saleRequired,'Fecha y notaría de escritura pública'],casa:[...landRequired,...saleRequired,'Fecha y notaría de escritura pública'],finca:[...landRequired,...saleRequired,'Fecha y notaría de escritura pública'],donacion:[...landRequired,'Valor del inmueble'],vivienda:rentRequired,local:[...rentRequired,'Actividad comercial'],prestamo:['Capital COP','Fecha de desembolso','Primera cuota','Interés mensual (%)','Plazo','Unidad del plazo','Cantidad de cuotas','Frecuencia de pago','Método de interés','Forma de pago'],laboral:['Tipo de contrato','Cargo y funciones','Lugar de trabajo','Salario COP','Jornada','Fecha de inicio'],servicios:['Objeto y entregables','Honorarios COP','Forma de pago','Plazo'],peticion:['Entidad destinataria','Hechos','Solicitudes concretas','Dirección o correo de notificación'],poder:['Entidad destinataria','Gestiones autorizadas','Alcance y vigencia'],transito:['Organismo de tránsito','Placa','Marca','VIN o chasis','Trámite autorizado','Facultades y vigencia'],pension:['Entidad pagadora','Programa o prestación','Periodo autorizado','Facultades y restricciones'],reclaboral:['Empresa y cargo','Periodo laboral','Cualidades verificadas'],recpersonal:['Tiempo y tipo de relación','Cualidades verificadas'],otro:['Tipo de documento','Finalidad','Hechos y condiciones']};
+export const requiredFields={carro:vehicleRequired,moto:vehicleRequired,pesado:[...vehicleRequired,'Capacidad y configuración'],terreno:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],casa:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],finca:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],donacion:[...landRequired,'Valor del inmueble'],vivienda:rentRequired,local:[...rentRequired,'Actividad comercial'],prestamo:['Capital COP','Fecha de desembolso','Primera cuota','Interés mensual (%)','Plazo','Unidad del plazo','Cantidad de cuotas','Frecuencia de pago','Método de interés','Forma de pago'],laboral:['Tipo de contrato','Cargo y funciones','Lugar de trabajo','Salario COP','Jornada','Fecha de inicio'],servicios:['Objeto y entregables','Honorarios COP','Forma de pago','Plazo'],peticion:['Entidad destinataria','Hechos','Solicitudes concretas','Dirección o correo de notificación'],poder:['Entidad destinataria','Gestiones autorizadas','Alcance y vigencia'],transito:['Organismo de tránsito','Placa','Marca','VIN o chasis','Trámite autorizado','Facultades y vigencia'],pension:['Entidad pagadora','Programa o prestación','Periodo autorizado','Facultades y restricciones'],reclaboral:['Empresa y cargo','Periodo laboral','Cualidades verificadas'],recpersonal:['Tiempo y tipo de relación','Cualidades verificadas'],otro:['Tipo de documento','Finalidad','Hechos y condiciones']};
 export const clean=v=>typeof v==='string'?v.trim():typeof v==='number'&&Number.isFinite(v)?String(v):'';
 export const meaningful=v=>!!clean(v)&&! /^(no aplica|n\/?a|ninguno|ninguna|sin dato|desconocido|[-.]+)$/i.test(clean(v));
-export function missingFields(k,f){const missing=(requiredFields[k]||[]).filter(x=>!meaningful(f?.[x]));if(['carro','moto','pesado'].includes(k)&&!meaningful(f?.VIN)&&!meaningful(f?.['Número de chasis']))missing.push('VIN o número de chasis');return missing;}
+export function missingFields(k,f){const missing=(requiredFields[k]||[]).filter(x=>!meaningful(f?.[x]));if(['carro','moto','pesado'].includes(k)&&!meaningful(f?.VIN)&&!meaningful(f?.['Número de chasis']))missing.push('VIN o número de chasis');for(const name of requiredFields[k]||[])if(measurementFields[name]&&!meaningful(f?.[unitKey(name)]))missing.push(unitKey(name));return missing;}
 
 export function validPartyNames(p){return !!p && meaningful(p.first)&&meaningful(p.last)&&[["middle","noMiddle"],["secondLast","noSecondLast"]].every(([key,flag])=>p[flag]===true?!clean(p[key]):meaningful(p[key]));}
 
@@ -52,3 +54,57 @@ export const documentRules={
  poder:'No ampliar las facultades autorizadas.', transito:'No ampliar las facultades autorizadas.', pension:'No ampliar las facultades autorizadas.',
  peticion:'No inventar hechos, anexos, destinatarios ni citas legales.'
 };
+
+// Metadatos compartidos por el formulario y el servidor. Las unidades viajan
+// como campos separados con la clave unitKey(nombre).
+export const unitKey=name=>'Unidad de '+name;
+const lengthUnits=['m','cm','mm','km'];
+export const measurementFields={
+ 'Área total':{units:['m²','cm²','ha','km²']},
+ 'Medida de frente':{units:lengthUnits},
+ 'Medida de fondo':{units:lengthUnits},
+ ...Object.fromEntries(directions.map(d=>['Longitud del lindero '+d,{units:lengthUnits}])),
+ 'Cilindraje':{units:['cm³']},
+ 'Kilometraje':{units:['km','mi']}
+};
+export const numericFields={
+ 'Precio en COP':{integer:true,min:1},'Valor del inmueble':{integer:true,min:1},
+ 'Canon mensual COP':{integer:true,min:1},'Salario COP':{integer:true,min:1},
+ 'Honorarios COP':{integer:true,min:0},'Capacidad de pasajeros':{integer:true,min:1},
+ 'Capital COP':{integer:true,min:1},'Cantidad de cuotas':{integer:true,min:1},
+ 'Interés mensual (%)':{min:0,max:100}
+};
+export const dateFields=['Fecha de desembolso','Primera cuota','Fecha de inicio'];
+export function decimalValue(v){
+ const raw=clean(v);
+ if(!/^\d+(?:[.,]\d{1,6})?$/.test(raw))return NaN;
+ const n=Number(raw.replace(',','.'));
+ return Number.isFinite(n)&&n<=Number.MAX_SAFE_INTEGER?n:NaN;
+}
+export function fieldErrors(kind,fields){
+ const errors=[];
+ for(const name of catalog[kind]?.[3]||[]){
+  const value=clean(fields?.[name]);
+  const measure=measurementFields[name];
+  if(measure){
+   const unit=clean(fields?.[unitKey(name)]);
+   if(!value&&!unit)continue;
+   const n=decimalValue(value);
+   if(!Number.isFinite(n)||(name==='Kilometraje'?n<0:n<=0))errors.push(name+': introduce una cantidad válida');
+   if(!measure.units.includes(unit))errors.push(name+': selecciona una unidad válida');
+  }else if(numericFields[name]&&value){
+   const rule=numericFields[name],n=decimalValue(value);
+   if(!Number.isFinite(n)||n<rule.min||(rule.max!==undefined&&n>rule.max)||(rule.integer&&!Number.isSafeInteger(n)))errors.push(name+': introduce un número válido');
+  }
+ }
+ return errors;
+}
+export function measurementWarning(kind,fields){
+ if(!['terreno','casa','finca','donacion'].includes(kind))return '';
+ const convert=(name,factors)=>decimalValue(fields?.[name])*factors[fields?.[unitKey(name)]];
+ const lengths={m:1,cm:.01,mm:.001,km:1000};
+ const area=convert('Área total',{'m²':1,'cm²':.0001,ha:10000,'km²':1000000});
+ const calculated=convert('Medida de frente',lengths)*convert('Medida de fondo',lengths);
+ if(!Number.isFinite(area)||!Number.isFinite(calculated)||area<=0||calculated<=0)return '';
+ return Math.abs(area-calculated)>Math.max(.000001,area*.000001)?'El área indicada no coincide con frente × fondo para un inmueble rectangular. Verifica las medidas; un inmueble irregular puede tener un área diferente.':'';
+}
