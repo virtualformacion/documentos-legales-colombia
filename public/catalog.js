@@ -14,7 +14,7 @@ const rentRequired=['Dirección del inmueble','Canon mensual COP','Fecha y medio
 export const requiredFields={carro:vehicleRequired,moto:vehicleRequired,pesado:[...vehicleRequired,'Capacidad y configuración'],terreno:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],casa:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],finca:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],donacion:[...landRequired,'Valor del inmueble'],vivienda:rentRequired,local:[...rentRequired,'Actividad comercial'],prestamo:['Capital COP','Fecha de desembolso','Primera cuota','Interés mensual (%)','Plazo','Unidad del plazo','Cantidad de cuotas','Frecuencia de pago','Método de interés','Forma de pago'],laboral:['Tipo de contrato','Cargo y funciones','Lugar de trabajo','Salario COP','Jornada','Fecha de inicio'],servicios:['Objeto y entregables','Honorarios COP','Forma de pago','Plazo'],peticion:['Entidad destinataria','Hechos','Solicitudes concretas','Dirección o correo de notificación'],poder:['Entidad destinataria','Gestiones autorizadas','Alcance y vigencia'],transito:['Organismo de tránsito','Placa','Marca','VIN o chasis','Trámite autorizado','Facultades y vigencia'],pension:['Entidad pagadora','Programa o prestación','Periodo autorizado','Facultades y restricciones'],reclaboral:['Empresa y cargo','Periodo laboral','Cualidades verificadas'],recpersonal:['Tiempo y tipo de relación','Cualidades verificadas'],otro:['Tipo de documento','Finalidad','Hechos y condiciones']};
 export const clean=v=>typeof v==='string'?v.trim():typeof v==='number'&&Number.isFinite(v)?String(v):'';
 export const meaningful=v=>!!clean(v)&&! /^(no aplica|n\/?a|ninguno|ninguna|sin dato|desconocido|[-.]+)$/i.test(clean(v));
-export function missingFields(k,f){const missing=(requiredFields[k]||[]).filter(x=>!meaningful(f?.[x]));if(['carro','moto','pesado'].includes(k)&&!meaningful(f?.VIN)&&!meaningful(f?.['Número de chasis']))missing.push('VIN o número de chasis');for(const name of requiredFields[k]||[])if(measurementFields[name]&&!meaningful(f?.[unitKey(name)]))missing.push(unitKey(name));if(['vivienda','local'].includes(k)&&propertyMeasures.some(x=>meaningful(f?.[x])||meaningful(f?.[unitKey(x)])))for(const x of propertyMeasures.filter(x=>!x.startsWith('Lindero '))){if(!meaningful(f?.[x]))missing.push(x);if(!meaningful(f?.[unitKey(x)]))missing.push(unitKey(x));}return missing;}
+export function missingFields(k,f){const missing=(requiredFields[k]||[]).filter(x=>!meaningful(f?.[x]));if(['carro','moto','pesado'].includes(k)&&!meaningful(f?.VIN)&&!meaningful(f?.['Número de chasis']))missing.push('VIN o número de chasis');for(const name of requiredFields[k]||[])if(measurementFields[name]&&!meaningful(f?.[unitKey(name)]))missing.push(unitKey(name));if(['vivienda','local'].includes(k)&&propertyMeasures.some(x=>meaningful(f?.[x])||meaningful(f?.[unitKey(x)])))for(const x of propertyMeasures.filter(x=>!x.startsWith('Lindero '))){if(!meaningful(f?.[x]))missing.push(x);if(!meaningful(f?.[unitKey(x)]))missing.push(unitKey(x));}if(['carro','moto','pesado'].includes(k)&&!electricVehicle(f)){if(!meaningful(f?.Cilindraje))missing.push('Cilindraje');if(!meaningful(f?.[unitKey('Cilindraje')]))missing.push(unitKey('Cilindraje'));}return missing;}
 
 export function validPartyNames(p){return !!p && meaningful(p.first)&&meaningful(p.last)&&[["middle","noMiddle"],["secondLast","noSecondLast"]].every(([key,flag])=>p[flag]===true?!clean(p[key]):meaningful(p[key]));}
 
@@ -64,8 +64,8 @@ export const measurementFields={
  'Medida de frente':{units:lengthUnits},
  'Medida de fondo':{units:lengthUnits},
  ...Object.fromEntries(directions.map(d=>['Longitud del lindero '+d,{units:lengthUnits}])),
- 'Cilindraje':{units:['cm³']},
- 'Kilometraje':{units:['km','mi']}
+ 'Cilindraje':{units:['cm³','L']},
+ 'Kilometraje':{units:['km']}
 };
 export const numericFields={
  'Precio en COP':{integer:true,min:1},'Valor del inmueble':{integer:true,min:1},
@@ -108,3 +108,10 @@ export function measurementWarning(kind,fields){
  if(!Number.isFinite(area)||!Number.isFinite(calculated)||area<=0||calculated<=0)return '';
  return Math.abs(area-calculated)>Math.max(.000001,area*.000001)?'El área indicada no coincide con frente × fondo para un inmueble rectangular. Verifica las medidas; un inmueble irregular puede tener un área diferente.':'';
 }
+
+export const electricVehicle=f=>/^(eléctrico|electrico|eléctrica|electrica)$/i.test(clean(f?.Combustible));
+export const departments=['Amazonas','Antioquia','Arauca','Atlántico','Bogotá, D. C.','Bolívar','Boyacá','Caldas','Caquetá','Casanare','Cauca','Cesar','Chocó','Córdoba','Cundinamarca','Guainía','Guaviare','Huila','La Guajira','Magdalena','Meta','Nariño','Norte de Santander','Putumayo','Quindío','Risaralda','San Andrés, Providencia y Santa Catalina','Santander','Sucre','Tolima','Valle del Cauca','Vaupés','Vichada'];
+export const locationKinds=['Ciudad','Municipio','Vereda','Corregimiento'];
+export const propertyKinds=['terreno','casa','finca','donacion','vivienda','local'];
+export function validLocation(v){return !!v&&locationKinds.includes(v.type)&&departments.includes(v.department)&&meaningful(v.name)&&clean(v.name).length<=150&&(!['Vereda','Corregimiento'].includes(v.type)||meaningful(v.parent)&&clean(v.parent).length<=150);}
+export function locationText(v){if(!validLocation(v))return '';const name=s=>clean(s).toLocaleLowerCase('es-CO').replace(/\p{L}+/gu,(w,i)=>i&&['de','del','la','las','los','y'].includes(w)?w:w[0].toUpperCase()+w.slice(1));const n=name(v.name).replace(/\bCucuta\b/g,'Cúcuta').replace(/\bFundacion\b/g,'Fundación').replace(/\bMedellin\b/g,'Medellín').replace(/\bSantamarta\b/g,'Santa Marta').replace(/\bBogota\b/g,'Bogotá');const parent=['Vereda','Corregimiento'].includes(v.type)?', municipio de '+name(v.parent):'';return v.type.toLowerCase()+' de '+n+parent+(v.department==='Bogotá, D. C.'&&/^bogot[aá]$/i.test(n)?', D. C.':', '+v.department);}
