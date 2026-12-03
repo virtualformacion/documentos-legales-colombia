@@ -227,7 +227,7 @@ export async function makePDF(body,stored,paper){
 
  const paragraphTexts=clean(formatBody(body)).split('\n').filter(x=>x.trim());
  const centered=i=>i===0||paragraphTexts[i].trim().replace(/\*\*/g,'').toUpperCase()==='A QUIEN INTERESE:';
- const vehicleLine=/^\s*(?:•\s*)?\*\*(?:PLACA|MARCA|LÍNEA|MODELO|COLOR|COMBUSTIBLE|CILINDRADA|CAPACIDAD|CLASE Y SERVICIO|NÚMERO DE MOTOR|NÚMERO DE CHASIS|NÚMERO DE SERIE|VIN|KILOMETRAJE|LICENCIA DE TRÁNSITO|ORGANISMO DE TRÁNSITO|ESTADO DEL VEHÍCULO|CAPACIDAD Y CONFIGURACIÓN):\*\*/i;
+ const vehicleLine=/^\s*(?:•\s*)?\*\*(?:PLACA|MARCA|LÍNEA|MODELO|COLOR|COMBUSTIBLE|CILINDRADA|CAPACIDAD|CLASE Y SERVICIO|CLASE DEL VEHÍCULO|TIPO DE SERVICIO|NÚMERO DE MOTOR|NÚMERO DE CHASIS|NÚMERO DE SERIE|VIN|KILOMETRAJE|LICENCIA DE TRÁNSITO|ORGANISMO DE TRÁNSITO|ESTADO DEL VEHÍCULO|CAPACIDAD Y CONFIGURACIÓN):\*\*/i;
  const roles=[...new Set(people.map(p=>clean(p.roleHeading||'')).filter(Boolean))].sort((a,b)=>b.length-a.length);
  const rolePattern=roles.length?new RegExp('(?<![\\p{L}])(?:'+roles.map(escapeRegex).join('|')+')(?![\\p{L}])','giu'):null;
  const roleEmphasis=t=>rolePattern?t.split('**').map((part,i)=>i%2?part:part.replace(rolePattern,m=>'**'+m.toUpperCase()+'**')).join('**'):t;
