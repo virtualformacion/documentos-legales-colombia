@@ -10,11 +10,12 @@ for(const [value,label] of [['hombre','Hombre'],['mujer','Mujer']]){const o=el('
 p.gender=genderSelect;p.id.parentElement.before(genderLabel);for(const [key,flag,label] of [['middle','noMiddle','No tiene segundo nombre'],['secondLast','noSecondLast','No tiene segundo apellido']]){const n=p[key],c=check(row,label);p[flag]=c;const group=el('div','',row);group.className='identity-field';n.parentElement.before(group);group.append(n.parentElement,c.parentElement);c.parentElement.className='identity-exception';c.onchange=()=>{n.disabled=c.checked;n.required=!c.checked;if(c.checked)n.value='';};}groups.push(p);button('Quitar participante',row,()=>{if(groups.filter(x=>x.role===role).length>1){groups.splice(groups.indexOf(p),1);row.remove()}})};add();button('Agregar '+role,box,add)}const fields={};const choices={'Unidad del plazo':['meses','días'],'Frecuencia de pago':['diaria','semanal','quincenal','mensual'],'Método de interés':['fijo','saldo']};const unitLabels={'m²':'Metros cuadrados (m²)','cm²':'Centímetros cuadrados (cm²)',ha:'Hectáreas (ha)','km²':'Kilómetros cuadrados (km²)',m:'Metros (m)',cm:'Centímetros (cm)',mm:'Milímetros (mm)',km:'Kilómetros (km)','cm³':'Centímetros cúbicos (cm³)',mi:'Millas (mi)'};
 const readFields=()=>Object.fromEntries(Object.entries(fields).map(([name,node])=>[name,clean(node.value)]));
 for(const name of c[3]){
+ const displayName=name.replace(/oriente$/i,'Este (Oriente)').replace(/occidente$/i,'Oeste (Occidente)');
  const required=requiredFields[k].includes(name),measure=measurementFields[name],rule=numericFields[name];
  if(measure){
   const group=el('div','',f);group.style.marginBottom='12px';
   const grid=el('div','',group);grid.style.display='grid';grid.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,140px),1fr))';grid.style.gap='8px';
-  const n=field(grid,name,'Ej. 5,50','text',required);n.inputMode='decimal';n.pattern='[0-9]+([.,][0-9]{1,6})?';fields[name]=n;
+  const n=field(grid,displayName,'Ej. 5,50','text',required);n.inputMode='decimal';n.pattern='[0-9]+([.,][0-9]{1,6})?';fields[name]=n;
   const label=el('label','Unidad de medida'+(required?' *':' (opcional)'),grid),select=el('select','',label);select.required=required;
   const placeholder=el('option','Selecciona la unidad',select);placeholder.value='';
   for(const unit of measure.units){const option=el('option',unitLabels[unit]||unit,select);option.value=unit;}
@@ -24,8 +25,8 @@ for(const name of c[3]){
   const l=el('label',name+' *',f),n=el('select','',l);n.required=true;for(const v of choices[name]){const o=el('option',v,n);o.value=v;}fields[name]=n;
  }else{
   const type=dateFields.includes(name)?'date':rule||(k==='prestamo'&&name==='Plazo')?'number':'textarea';
-  const hint=name.startsWith('Lindero')?'Persona, predio, calle o vía con que linda':name==='Dirección o ubicación exacta del inmueble'?'Calle, carrera, número, barrio, vereda o sector':name==='Fecha o condición determinada para celebrar la compraventa'?'Indica cuándo se celebrará la compraventa prometida':'';
-  const n=field(f,name,hint,type,required);fields[name]=n;
+  const hint=name.startsWith('Lindero')?'Persona, predio, calle o vía; vacío = predio no habitado':name==='Dirección o ubicación exacta del inmueble'?'Calle, carrera, número, barrio, vereda o sector':name==='Fecha o condición determinada para celebrar la compraventa'?'Indica cuándo se celebrará la compraventa prometida':'';
+  const n=field(f,displayName,hint,type,required);fields[name]=n;
   if(rule){n.min=String(rule.min);n.step=rule.integer?'1':'any';if(rule.max!==undefined)n.max=String(rule.max);}
  }
 }
