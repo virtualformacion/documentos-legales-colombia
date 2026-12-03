@@ -337,100 +337,46 @@ export async function makePDF(body,stored){
 
  }
 
- // Simular la distribución antes de elegir el papel.
- function measure(pageHeight){
-
-  let pages=1;
-  let position=pageHeight-margin;
-
-
-
-  function newPage(){
-
-   pages++;
-   position=pageHeight-margin;
-
-  }
-
-  function consume(height){
-
-   if(position-height<bottom){
-
-    newPage();
-
-   }
-
-   position-=height;
-
-  }
-
+ // Un único plan de paginación para medir y dibujar.
+ // Mantener al menos dos líneas juntas cuando sea posible.
+ function plan(pageHeight){
+  const capacity=pageHeight-2*margin;
+  const pages=[{items:[],used:0}];
+  let p=pages[0];
+  const fresh=()=>{p={items:[],used:0};pages.push(p);};
+  const put=(item,h)=>{p.items.push({...item,h});p.used+=h;};
   for(let i=0;i<paragraphs.length;i++){
-
-   const l=paragraphs[i];
-
-   if(i===Math.max(0,paragraphs.length-3)){
-
-    const tail=paragraphs.slice(i).reduce(
-     (a,v,k)=>a+v.length*lineHeight+spacing(i+k),
-     0
-    )+firstSignatureHeight;
-
-    if(
-     tail<=pageHeight-2*margin&&
-     position<bottom+tail&&
-     position<pageHeight-margin
-    ){
-
-     newPage();
-
-    }
-
+   const l=paragraphs[i];let j=0;
+   while(j<l.length){
+    let room=Math.floor((capacity-p.used)/lineHeight);
+    const left=l.length-j;
+    if(room<Math.min(2,left)&&p.items.length){fresh();continue;}
+    let n=Math.min(room,left);
+    if(left-n===1&&n>2)n--;
+    for(let k=0;k<n;k++,j++)put({type:'line',i,j},lineHeight);
+    if(j<l.length)fresh();
    }
-
-   for(const item of l){
-
-    consume(lineHeight);
-
-   }
-
-   position-=spacing(i);
-
+   if(p.used+spacing(i)<=capacity)put({type:'space'},spacing(i));
   }
-
-  for(const rowHeight of signatureRows){
-
-   if(position<bottom+rowHeight){
-
-    newPage();
-
-    position-=lineHeight;
-
-   }
-
-   position-=rowHeight;
-
+  // Reservar texto auténtico junto a las firmas; mover sólo las líneas necesarias.
+  if(firstSignatureHeight&&p.used+firstSignatureHeight>capacity){
+   const moved=[];let count=0;
+   while(p.items.length&&count<4){const item=p.items.pop();p.used-=item.h;moved.unshift(item);if(item.type==='line')count++;}
+   if(!p.items.length&&pages.length>1)pages.pop();
+   fresh();
+   while(moved[0]?.type==='space')moved.shift();
+   for(const item of moved)put(item,item.h);
   }
-
-  return {
-   pages,
-   remaining:position-bottom
-  };
-
+  for(let i=0;i<signatureRows.length;i++){
+   const h=signatureRows[i];
+   if(p.used+h>capacity){fresh();put({type:'continuation'},lineHeight*2);}
+   put({type:'signature',index:i*2},h);
+  }
+  return pages;
  }
-
- // Selección inteligente de papel carta u oficio.
- const carta=measure(792);
- const oficio=measure(936);
-
- if(oficio.pages<carta.pages){
-
-  H=936;
-
- }else{
-
-  H=792;
-
- }
+ const carta=plan(792),oficio=plan(936);
+ H=oficio.length<carta.length?936:792;
+ const layout=H===936?oficio:carta;
 
  // Crear página con escudo y bordes.
  function next(){
@@ -536,9 +482,9 @@ export async function makePDF(body,stored){
  }
 
  // Firmas y huellas.
- function signatures(){
+ function signatures(start=0,end=parties.length){
 
-  for(let i=0;i<parties.length;i+=2){
+  for(let i=start;i<end;i+=2){
 
    const rowHeight=signatureRowHeight(i);
 
@@ -637,50 +583,19 @@ export async function makePDF(body,stored){
 
  }
 
- // Generar el documento principal.
- next();
-
- for(let i=0;i<paragraphs.length;i++){
-
-  const l=paragraphs[i];
-
-  if(i===Math.max(0,paragraphs.length-3)){
-
-   const tail=paragraphs.slice(i).reduce(
-    (a,v,k)=>a+v.length*lineHeight+spacing(i+k),
-    0
-   )+firstSignatureHeight;
-
-   if(
-    tail<=H-2*margin&&
-    y<bottom+tail&&
-    y<H-margin
-   ){
-
-    next();
-
+ // Dibujar exactamente el plan seleccionado.
+ for(const planned of layout){
+  next();
+  for(const item of planned.items){
+   if(item.type==='line')line(paragraphs[item.i][item.j],!centered(item.i)&&item.j<paragraphs[item.i].length-1,centered(item.i));
+   else if(item.type==='space')y-=item.h;
+   else if(item.type==='signature')signatures(item.index,item.index+2);
+   else if(item.type==='continuation'){
+    for(const l of wrap('Las firmas siguientes corresponden al documento precedente.'))line(l);
+    y-=lineHeight;
    }
-
   }
-
-  for(let j=0;j<l.length;j++){
-
-   line(
-
-    l[j],
-    !centered(i)&&j<l.length-1,
-    centered(i)
-
-   );
-
-  }
-
-  // Dos renglones después del título principal.
-  y-=spacing(i);
-
  }
-
- signatures();
 
  // Anexo de control de pagos para préstamos.
  if(loan){
