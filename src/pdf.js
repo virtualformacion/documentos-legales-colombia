@@ -233,8 +233,9 @@ export async function makePDF(body,stored,paper){
   ));
 
  // Configuración de firmas.
- const signatureSize=12;
- const signatureLineHeight=15;
+ const signatureSize=10;
+ const signatureHeadingSize=12;
+ const signatureLineHeight=12;
  const signatureGap=20;
  const fingerprintWidth=50;
  const fingerprintHeight=65;
@@ -244,11 +245,18 @@ export async function makePDF(body,stored,paper){
  const signatureTextOffset=13;
  const signatureWidth=(width-signatureGap)/2;
 
+ function signatureIssue(p){
+  return String(p.issue??'').trim().split(',')[0]
+   .replace(/^(?:de\s+)?(?:la\s+|el\s+)?(?:ciudad|municipio|vereda|corregimiento)\s+de(?:l)?\s+/i,'')
+   .trim();
+ }
+
  function signatureText(p){
+  const issue=signatureIssue(p);
 
   return [
    p.name,
-   identityText(p)+(p.issue?' de '+p.issue:''),
+   identityText(p)+(issue?' de '+issue:''),
    p.contact?'TEL. '+p.contact:''
   ]
    .filter(Boolean)
@@ -534,7 +542,7 @@ export async function makePDF(body,stored,paper){
     const x=margin+j*(signatureWidth+signatureGap);
 
     const heading=signatureHeading(p);
-    let headingSize=signatureSize;
+    let headingSize=signatureHeadingSize;
     while(bold.widthOfTextAtSize(heading,headingSize)>signatureWidth&&headingSize>6)headingSize-=.5;
     page.drawText(heading,{x,y:y-12,size:headingSize,font:bold});
     const signatureY=y-signatureTopSpace;
