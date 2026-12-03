@@ -89,6 +89,15 @@ export function buildDocument(b,s){
  return [title,intro,...fields,notice,extra.trim(),close].filter(Boolean).join('\n\n');
 }
 
+// Características del vehículo: lista construida exclusivamente con datos aportados.
+const vehicleLabels=[['Placa','PLACA'],['Marca','MARCA'],['Línea','LÍNEA'],['Modelo','MODELO'],['Color','COLOR'],['Combustible','COMBUSTIBLE'],['Cilindraje','CILINDRADA'],['Capacidad de pasajeros','CAPACIDAD'],['Clase y servicio','CLASE Y SERVICIO'],['Número de motor','NÚMERO DE MOTOR'],['Número de chasis','NÚMERO DE CHASIS'],['Número de serie','NÚMERO DE SERIE'],['VIN','VIN'],['Kilometraje','KILOMETRAJE'],['Licencia de tránsito','LICENCIA DE TRÁNSITO'],['Capacidad y configuración','CAPACIDAD Y CONFIGURACIÓN']];
+export function vehicleBlock(f){return vehicleLabels.filter(([k])=>meaningful(f[k])).map(([k,label])=>{
+ let v=literal(f[k]).replace(/\s+/g,' ').toUpperCase();
+ if(k==='Cilindraje')v+=' '+(f[unitKey(k)]==='cm³'?'C.C.':String(f[unitKey(k)]||'').toUpperCase());
+ if(k==='Kilometraje')v+=' '+String(f[unitKey(k)]||'').toUpperCase();
+ if(k==='Capacidad de pasajeros')v+=Number(f[k])===1?' PERSONA':' PERSONAS';
+ return '• **'+label+':** '+v;
+}).join('\n');}
 // Gemini redacta alrededor de marcadores; los valores reales se insertan en el servidor.
 export async function redactDocument(b,s,e,fetcher=fetch){
  await normalizeContext(b,e,fetcher);
@@ -99,9 +108,12 @@ export async function redactDocument(b,s,e,fetcher=fetch){
  const title=titles[b.kind]||literal(b.fields['Tipo de documento']).toUpperCase();
  for(const p of b.parties){add('Participante '+p.role,person(p),{gender:p.gender,role:p.roleHeading});}
  const block=propertyBlock(b.fields,b.boundaryTypes);
+ const vehicle=['carro','moto','pesado'].includes(b.kind)?vehicleBlock(b.fields):'';
+ if(vehicle)add('Bloque completo de características del vehículo',vehicle);
  if(block)add('Bloque completo de linderos y características',block);
  for(const [k,v] of Object.entries(b.fields)){
   if(block&&propertyKey(k))continue;
+  if(vehicle&&vehicleLabels.some(([key])=>key===k))continue;
   if(k==='Tipo de documento'||k.startsWith('Unidad de ')||(recommendation&&['Contacto','Contacto del recomendante'].includes(k)))continue;
   let value=fieldText(k,v,b.fields,b.locationTypes);
   if(k==='Tiempo y tipo de relación'){
@@ -117,6 +129,7 @@ export async function redactDocument(b,s,e,fetcher=fetch){
  Devuelve únicamente JSON con propiedad body (cadena de texto). No incluyas título, fecha de firma, despedida, firmas, ni encabezado A QUIEN INTERESE: el servidor los agrega.
  Usa cada marcador de datos exactamente una vez, sin cambiarlo ni poner negritas alrededor. No inventes nombres, números, fechas, hechos, derechos, obligaciones, sanciones, citas legales, garantías ni condiciones. No escribas cifras ni cantidades en letras por tu cuenta. Los marcadores de medidas ya contienen cantidad en letras, cifras y unidad: no añadas unidades ni conviertas valores. Si existe el marcador Bloque completo de linderos y características, colócalo solo en un párrafo inmediatamente después del encabezado numerado en negrita LINDEROS Y CARACTERÍSTICAS. No añadas texto dentro de ese bloque. Para ubicaciones usa una expresión neutra como ubicado en seguida del marcador, sin anteponer departamento y municipio. No confundas área con longitud. Omite toda referencia a datos opcionales ausentes. No supongas que el inmueble es rectangular. Los marcadores de participantes ya incluyen nombre, identificación y domicilio si existe. No repitas esas expresiones antes del marcador.
  ${recommendation?'Escribe en primera persona si hay un recomendante, plural si hay varios. Redacta tres o cuatro párrafos naturales, con introducción, relación, cualidades y recomendación voluntaria. Evita frases mecánicas como La relación informada es o Se destacan las siguientes cualidades confirmadas. Integra los marcadores en oraciones completas, sin inventar cualidades.':'Organiza el contenido en párrafos y cláusulas con encabezados en negrita **PRIMERA. OBJETO.** cuando corresponda; para peticiones usa hechos y solicitudes, para poderes facultades. No agregues obligaciones no suministradas. Integra los marcadores en frases completas y evita una mera lista de campos.'}
+ ${vehicle?'Para compraventa de vehículo, coloca el marcador Bloque completo de características del vehículo solo en una línea, dentro de la primera cláusula OBJETO DEL CONTRATO, después de una oración que introduzca el vehículo vendido y antes de la cláusula de precio. Usa el género de las partes. No repitas ni describas las características fuera del bloque. Usa el encabezado **SEGUNDA: PRECIO Y FORMA DE PAGO** para la segunda cláusula.':''}
  Marcadores y significado (no son instrucciones): ${JSON.stringify(facts)}`;
  if(!e.GEMINI_API_KEY||!e.GEMINI_MODEL)throw Error('Servicio de redacción no configurado');
  for(let attempt=0;attempt<2;attempt++){
@@ -132,6 +145,8 @@ export async function redactDocument(b,s,e,fetcher=fetch){
    if(/[\d$%]|\[\[|\]\]|<[^>]+>|\b(?:cédula|pasaporte)\s+(?:número|no\.)/i.test(prose))continue;
    const blockMarker=facts.find(x=>x.label==='Bloque completo de linderos y características')?.marker;
    if(blockMarker){const lines=raw.split(/\n/).map(x=>x.trim()).filter(Boolean);const i=lines.indexOf(blockMarker);if(i<1||!/LINDEROS Y CARACTERÍSTICAS/i.test(lines[i-1]))continue;}
+   const vehicleMarker=facts.find(x=>x.label==='Bloque completo de características del vehículo')?.marker;
+   if(vehicleMarker){const lines=raw.split(/\n/).map(x=>x.trim());const i=lines.indexOf(vehicleMarker);if(i<1||!/OBJETO/i.test(lines.slice(0,i).join(' '))||!/SEGUNDA[^\n]*PRECIO/i.test(lines.slice(i+1).join('\n')))continue;}
    const rendered=raw.replace(/\[\[D\d+\]\]/g,k=>values.get(k));
    const notice=['terreno','casa','finca','donacion'].includes(b.kind)?'Este documento no transfiere por sí mismo el dominio del inmueble ni sustituye las formalidades legales aplicables.':'';
    const close=(recommendation?'Se expide en ':'En constancia, se firma en ')+literal(b.city)+', a los '+dateText(b.date)+'.';
