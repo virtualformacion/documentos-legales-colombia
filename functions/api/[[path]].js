@@ -1,3 +1,4 @@
+import {receiptPDF, receiptView} from '../../src/receipt.js';
 import {identityTypes,identityText,identityWithIssue,normalizeIdentity,validIdentity,validPayer} from '../../public/identity.js';
 import {moneyWords,words,formalDate,formatBody} from '../../public/format.js';
 import {loan,money} from '../../public/loan.js';
@@ -150,6 +151,27 @@ await db.prepare("DELETE FROM docs WHERE created < ?").bind(Date.now()-30*864000
 const sign=async payload=>{const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(e.SESSION_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);return Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(payload))),x=>x.toString(16).padStart(2,'0')).join('');};
 const admin=async()=>{if(!e.ADMIN_PASSWORD||!e.SESSION_SECRET)return false;const t=(r.headers.get('Authorization')||'').replace(/^Bearer /,'').split('.');if(t.length!==3||!/^\d+$/.test(t[0])||Number(t[0])<=Date.now()||Number(t[0])>Date.now()+3600000)return false;return t[2]===await sign(t[0]+'.'+t[1]);};
 if(path==='login'&&r.method==='POST'){if(!e.ADMIN_PASSWORD||!e.SESSION_SECRET||b.username!==e.ADMIN_USERNAME||await hex(String(b.password))!==await hex(e.ADMIN_PASSWORD))return json({error:'Acceso denegado'},403);const payload=(Date.now()+3600000)+'.'+crypto.randomUUID();return json({session:payload+'.'+await sign(payload)});}
+if(path==='admin/receipts'||path==='admin/receipt'||path==='admin/receipt-download'){
+ if(!await admin())return json({error:'Acceso denegado'},403);
+ if(path==='admin/receipts'&&r.method==='GET'){
+ const q=(u.searchParams.get('q')||'').trim().slice(0,200).toLowerCase(), from=u.searchParams.get('from'), to=u.searchParams.get('to');
+ const rows=(await db.prepare('SELECT receipts.*, docs.id IS NOT NULL AS available FROM receipts LEFT JOIN docs ON docs.id=receipts.id ORDER BY recorded_at DESC').all()).results;
+ const norm=v=>String(v??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ const matches=rows.map(receiptView).filter(v=>{const date=v.paid_at?new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota'}).format(new Date(v.paid_at)):null;return (!q||norm([v.name,v.identification,v.id,v.code,v.transaction_id,v.document].join(' ')).includes(norm(q)))&&(!from||date&&date>=from)&&(!to||date&&date<=to);});
+ return json({items:matches.slice(0,100),count:matches.length,total:matches.reduce((a,v)=>a+v.price,0)});
+ }
+ const row=await db.prepare('SELECT receipts.*, docs.id IS NOT NULL AS available FROM receipts LEFT JOIN docs ON docs.id=receipts.id WHERE receipts.id=?').bind(b.id||u.searchParams.get('id')||'').first();
+ if(!row)return json({error:'Comprobante no encontrado'},404);
+ if(path==='admin/receipt-download'&&r.method==='POST')return receiptPDF(row);
+ if(path==='admin/receipt'&&r.method==='GET')return json(receiptView(row));
+ return json({error:'Ruta no disponible'},404);
+}
+if((path==='receipt'||path==='receipt-download')&&r.method==='POST'){
+ if(!b.id||!b.token)return json({error:'Referencia requerida'},400);
+ const row=await db.prepare('SELECT * FROM receipts WHERE id=? AND token=?').bind(b.id,await hex(b.token)).first();
+ if(!row)return json({error:'Comprobante no disponible'},404);
+ return path==='receipt-download'?receiptPDF(row):json(receiptView(row));
+}
 if(path.startsWith('admin/')){if(!await admin())return json({error:'Inicia sesión como administrador'},403);const id=b.id||u.searchParams.get('id');if(!id)return json({error:'Referencia requerida'},400);const d=await db.prepare('SELECT id,kind,body,parties,price,status,created FROM docs WHERE id=?').bind(id).first();if(!d)return json({error:'Documento no encontrado'},404);
 if(path==='admin/delete'&&r.method==='POST'){await db.prepare('DELETE FROM docs WHERE id=?').bind(id).run();return json({ok:true});}
 if(path==='admin/document'&&r.method==='GET')return json({...d,parties:JSON.parse(d.parties)});
@@ -181,7 +203,13 @@ let body;try{body=await redactDocument(b,schedule,e);}catch{return json({error:'
 const metadata={validationVersion:'7.4.12',fingerprint:b.fingerprint===true,loan:schedule};const id=existing?.id||crypto.randomUUID(),token=existing?b.token:random(),price=existing?.price||(await db.prepare('SELECT amount FROM prices WHERE kind=?').bind(b.kind).first())?.amount||10000;if(existing){const result=await db.prepare("UPDATE docs SET body=?,parties=? WHERE id=? AND token=? AND status='DRAFT' AND body=?").bind(body,JSON.stringify({people:b.parties,...metadata}),id,await hex(token),existing.body).run();if(!result.meta.changes)return json({error:'El documento cambió o ya inició el pago'},409);}else await db.prepare('INSERT INTO docs(id,token,kind,body,parties,price,created) VALUES(?,?,?,?,?,?,?)').bind(id,await hex(token),b.kind,body,JSON.stringify({people:b.parties,...metadata}),price,Date.now()).run();return json({id,token,body,parties:b.parties,price,loan:schedule});}
 const id=b.id||u.searchParams.get('id'),token=b.token||u.searchParams.get('token');if(!id||!token)return json({error:'Referencia requerida'},400);const d=await db.prepare('SELECT * FROM docs WHERE id=? AND token=?').bind(id,await hex(token)).first();if(!d)return json({error:'Documento no encontrado'},404);
 if(path==='checkout'&&r.method==='POST'){if(!b.confirm||!validPayer(b.payer))return json({error:'Confirma y completa pagador'},400);if(d.status==='APPROVED')return json({error:'Ya pagado'},409);if(d.status==='DRAFT'&&!['7.4.9','7.4.10','7.4.11','7.4.12'].includes(JSON.parse(d.parties).validationVersion))return json({error:'Corrige y vuelve a generar el documento antes de pagar'},409);const checkoutResult=await db.prepare('UPDATE docs SET payer=?,status=\'PENDING\' WHERE id=? AND status IN (\'DRAFT\',\'PENDING\')').bind(JSON.stringify({name:b.payer.name.trim(),surname:b.payer.surname.trim(),id:b.payer.id.trim()}),id).run();if(!checkoutResult.meta.changes)return json({error:'El estado cambió'},409);const amount=d.price*100;const signature=await hex(id+amount+'COP'+e.WOMPI_INTEGRITY_SECRET);const q=new URLSearchParams({'public-key':e.WOMPI_PUBLIC_KEY,currency:'COP','amount-in-cents':String(amount),reference:id,'signature:integrity':signature,'redirect-url':u.origin+'/'});return json({url:'https://checkout.wompi.co/p/?'+q});}
-if(path==='verify'&&r.method==='POST'){if(d.status==='APPROVED')return json({status:'APPROVED'});if(d.status!=='PENDING'||!b.transaction)return json({status:d.status});const t=await fetch(base(e)+'/transactions/'+encodeURIComponent(b.transaction),{headers:{Authorization:'Bearer '+e.WOMPI_PUBLIC_KEY}});if(!t.ok)return json({error:'No se pudo consultar Wompi'},502);const x=(await t.json()).data;if(x.reference!==id||x.amount_in_cents!==d.price*100||x.currency!=='COP')return json({error:'Transacción no coincide'},400);if(x.status==='APPROVED')await db.prepare('UPDATE docs SET status=\'APPROVED\',transaction_id=? WHERE id=?').bind(x.id,id).run();return json({status:x.status});}
+if(path==='verify'&&r.method==='POST'){if(d.status==='APPROVED')return json({status:'APPROVED'});if(d.status!=='PENDING'||!b.transaction)return json({status:d.status});const t=await fetch(base(e)+'/transactions/'+encodeURIComponent(b.transaction),{headers:{Authorization:'Bearer '+e.WOMPI_PUBLIC_KEY}});if(!t.ok)return json({error:'No se pudo consultar Wompi'},502);const x=(await t.json()).data;if(x.reference!==id||x.amount_in_cents!==d.price*100||x.currency!=='COP')return json({error:'Transacción no coincide'},400);if(x.status==='APPROVED'){
+ const paid=Date.parse(x.finalized_at||'');
+ await db.batch([
+ db.prepare("UPDATE docs SET status='APPROVED',transaction_id=? WHERE id=? AND status='PENDING'").bind(x.id,id),
+ db.prepare("INSERT OR IGNORE INTO receipts(id,token,kind,payer,price,transaction_id,paid_at,method,recorded_at) SELECT id,token,kind,payer,price,transaction_id,?,?,? FROM docs WHERE id=? AND status='APPROVED' AND transaction_id=?").bind(Number.isFinite(paid)?paid:null,x.payment_method_type||null,Date.now(),id,x.id)
+ ]);
+ }return json({status:x.status});}
 if(path==='download'&&r.method==='POST'){if(d.status!=='APPROVED')return json({error:'Pago requerido'},403);const pdf=await makePDF(d.body,JSON.parse(d.parties));return new Response(pdf,{headers:{'Content-Type':'application/pdf','Content-Disposition':'attachment; filename="documento.pdf"','Cache-Control':'no-store'}});}
 return json({error:'Ruta no disponible'},404);
 }catch(err){return json({error:'No pudimos completar tu solicitud. Intenta nuevamente.'},500);}}
