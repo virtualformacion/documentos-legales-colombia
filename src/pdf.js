@@ -198,7 +198,7 @@ export async function makePDF(body,stored){
   finishWord();
 
   const lines=[];
-  const space=font.widthOfTextAtSize(' ',size);
+  const space=Math.max(font.widthOfTextAtSize(' ',size),bold.widthOfTextAtSize(' ',size),size*.30);
 
   let l=[],used=0;
 
@@ -442,9 +442,8 @@ export async function makePDF(body,stored){
    0
   );
 
-  const normalGap=font.widthOfTextAtSize(
-   ' ',size
-  );
+  const normalGap=Math.max(font.widthOfTextAtSize(' ',size),bold.widthOfTextAtSize(' ',size),size*.30);
+  if(center){const text=l.map(w=>w.runs.map(r=>r.t).join('')).join(' ');const w=bold.widthOfTextAtSize(text,size);page.drawText(text,{x:margin+(width-w)/2,y,size,font:bold});y-=lineHeight;return;}
 
   const gap=justify&&l.length>1
    ?(width-sum)/(l.length-1)
