@@ -1,6 +1,6 @@
 import {identityTypes,identityWithIssue,validIdentity,validPayer} from './identity.js';
 import {loan,money} from './loan.js';
-import {catalog,requiredFields,missingFields,clean,meaningful,validPartyNames,measurementFields,numericFields,dateFields,unitKey,fieldErrors,measurementWarning,departments,locationKinds,propertyKinds,validLocation,locationText,electricVehicle,vehicleChoices,vehicleSaleKinds} from './catalog.js';
+import {catalog,requiredFields,missingFields,clean,meaningful,validPartyNames,measurementFields,numericFields,dateFields,unitKey,fieldErrors,measurementWarning,departments,locationKinds,propertyKinds,validLocation,locationText,electricVehicle,vehicleChoices,vehicleSaleKinds,vehicleClasses} from './catalog.js';
 const $=s=>document.querySelector(s),work=$('#work'),home=$('#home'),msg=$('#message');let busy=false;let session=sessionStorage.getItem('admin')||'',doc,formNodes=null,payerDraft=null,editing=false;const el=(tag,text,parent)=>{const n=document.createElement(tag);if(text)n.textContent=text;if(parent)parent.append(n);return n};const button=(text,parent,fn)=>{const n=el('button',text,parent);n.type='button';n.onclick=async()=>{if(busy)return;busy=true;n.disabled=true;msg.textContent='';try{await fn()}catch(e){msg.textContent=e.message || "No pudimos completar tu solicitud."}finally{busy=false;n.disabled=false}};return n};async function api(path,b){const r=await fetch('/api/'+path,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session},body:b?JSON.stringify(b):undefined});if(!r.ok)throw Error((await r.json()).error||'Error');return r.json()}function screen(){customerStage="";home.hidden=true;work.hidden=false;work.replaceChildren();button('← Inicio',work,()=>{saveProgress();customerStage='';work.hidden=true;home.hidden=false;if(new URLSearchParams(location.search).has('id'))history.replaceState(null,'',location.pathname);})}function field(parent,name,hint='',type='text',required=true){const l=el('label',name+(required?' *':' (opcional)'),parent),n=el(type==='textarea'?'textarea':'input','',l);if(type!=='textarea')n.type=type;n.placeholder=hint;n.required=required;if(hint){const help=el('small',hint,l);help.style.display='block';}return n}function check(parent,text){const l=el('label','',parent),n=el('input','',l);n.type='checkbox';l.append(' '+text);return n}
 // Borrador privado de esta pestaña: no se envía al servidor.
 const draftKey='dlc.customer.draft.v1';
@@ -75,15 +75,16 @@ for(const name of c[3]){
   const hint=fieldHints[name]|| (name.startsWith('Lindero')?'Persona, predio, calle o vía; vacío = predio no habitado':name==='Dirección o ubicación exacta del inmueble'?'Calle, carrera, número, barrio, vereda o sector':name==='Fecha o condición determinada para celebrar la compraventa'?'Indica cuándo se celebrará la compraventa prometida':'Describe únicamente los datos o acuerdos reales que correspondan a este campo.');
   const n=field(f,displayName,hint,type,required);fields[name]=n;
   if(vehicleSaleKinds.includes(k)&&vehicleChoices[name]){
-   const options=vehicleChoices[name];
+   const classField=name==='Clase del vehículo';
+   const options=classField?vehicleClasses[k]:vehicleChoices[name];
    const l=el('label',name+' *',f);n.parentElement.before(l);
    const select=el('select','',l);select.dataset.auxiliary='1';select.required=true;
-   for(const v of ['',...options,'Otro']){const o=el('option',v||'Selecciona una opción',select);o.value=v;}
+   for(const v of ['',...options,...(classField?[]:['Otro'])]){const o=el('option',v||'Selecciona una opción',select);o.value=v;}
    n.parentElement.firstChild.textContent='Especifica: '+name+' *';
    n.placeholder=name==='Estado del vehículo'?'Describe el estado real del vehículo':'Escribe el dato que figura en la licencia de tránsito';
    el('small',name==='Estado del vehículo'?'Selecciona el estado real del vehículo.':'Selecciona el dato que figura en la licencia de tránsito.',l);
    const show=()=>{const yes=select.value==='Otro';n.parentElement.hidden=!yes;n.parentElement.style.display=yes?'':'none';n.required=yes;};
-   const sync=()=>{select.value=options.includes(n.value)?n.value:n.value?'Otro':'';show();};
+   const sync=()=>{select.value=options.includes(n.value)?n.value:!classField&&n.value?'Otro':'';show();};
    select.addEventListener('change',()=>{n.value=select.value==='Otro'?'':select.value;show();if(select.value==='Otro')n.focus();});
    n.addEventListener('input',()=>{if(restoring)sync();});
    n.addEventListener('change',()=>{if(restoring)sync();});sync();
