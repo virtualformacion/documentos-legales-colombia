@@ -13,6 +13,7 @@ const landRequired=['Dirección o ubicación exacta del inmueble','Departamento 
 const rentRequired=['Dirección del inmueble','Canon mensual COP','Fecha y medio de pago','Inicio y duración','Destino del inmueble'];
 export const requiredFields={carro:vehicleRequired,moto:vehicleRequired,pesado:[...vehicleRequired,'Capacidad y configuración'],terreno:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],casa:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],finca:[...landRequired,...saleRequired,'Fecha o condición determinada para celebrar la compraventa'],donacion:[...landRequired,'Valor del inmueble'],vivienda:rentRequired,local:[...rentRequired,'Actividad comercial'],prestamo:['Capital COP','Fecha de desembolso','Primera cuota','Interés mensual (%)','Plazo','Unidad del plazo','Cantidad de cuotas','Frecuencia de pago','Método de interés','Forma de pago'],laboral:['Tipo de contrato','Cargo y funciones','Lugar de trabajo','Salario COP','Jornada','Fecha de inicio'],servicios:['Objeto y entregables','Honorarios COP','Forma de pago','Plazo'],peticion:['Entidad destinataria','Hechos','Solicitudes concretas','Dirección o correo de notificación'],poder:['Entidad destinataria','Gestiones autorizadas','Alcance y vigencia'],transito:['Organismo de tránsito','Placa','Marca','VIN o chasis','Trámite autorizado','Facultades y vigencia'],pension:['Entidad pagadora','Programa o prestación','Periodo autorizado','Facultades y restricciones'],reclaboral:['Empresa y cargo','Periodo laboral','Cualidades verificadas'],recpersonal:['Tiempo y tipo de relación','Cualidades verificadas'],otro:['Tipo de documento','Finalidad','Hechos y condiciones']};
 export const vehicleSaleKinds=['carro','moto','pesado'];
+export const vehicleClasses={carro:['Automóvil','Camioneta','Campero'],moto:['Motocicleta','Motociclo','Motocarro','Mototriciclo','Cuatrimoto'],pesado:['Camión','Tractocamión','Bus','Buseta','Microbús']};
 export const vehicleChoices={'Clase del vehículo':['Motocicleta','Automóvil','Camioneta','Campero','Motocarro','Mototriciclo','Motociclo','Cuatrimoto','Camión','Tractocamión','Microbús','Buseta','Bus'],'Tipo de servicio':['Particular','Público','Oficial','Diplomático o consular'],'Estado del vehículo':['Nuevo','Usado en excelente estado','Usado en buen estado','Usado en estado regular','Usado, requiere reparaciones','Usado, con detalles informados al comprador']};
 export const clean=v=>typeof v==='string'?v.trim():typeof v==='number'&&Number.isFinite(v)?String(v):'';
 export const meaningful=v=>!!clean(v)&&! /^(no aplica|n\/?a|ninguno|ninguna|sin dato|desconocido|[-.]+)$/i.test(clean(v));
@@ -85,6 +86,7 @@ export function decimalValue(v){
 }
 export function fieldErrors(kind,fields){
  const errors=[];
+ if(vehicleSaleKinds.includes(kind)&&meaningful(fields?.['Clase del vehículo'])&&!vehicleClasses[kind].includes(clean(fields['Clase del vehículo'])))errors.push('Clase del vehículo: selecciona una clase correspondiente a este contrato');
  for(const name of catalog[kind]?.[3]||[]){
   const value=clean(fields?.[name]);
   const measure=measurementFields[name];
